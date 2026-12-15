@@ -1,0 +1,116 @@
+import 'package:clinic_billing/data/app_store.dart';
+import 'package:clinic_billing/main.dart';
+import 'package:clinic_billing/models/medicine.dart';
+import 'package:clinic_billing/util/format.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<AppStore> freshStore({bool onboarded = true, bool samples = true}) async {
+  SharedPreferences.setMockInitialValues({});
+  final store = AppStore(await SharedPreferences.getInstance());
+  if (onboarded) store.finishOnboarding(clinicName: 'Test Clinic', withSamples: samples);
+  return store;
+}
+
+void main() {
+  group('prices', () {
+    test('pack price becomes a per-piece price', () {
+      final m = Medicine(id: '1', name: 'Paracetamol', form: MedicineForm.tablet, packPrice: 250, unitsPerPack: 100);
+      expect(m.unitPrice, 2.5);
+      expect(money(m.unitPrice * 10, 'Rs'), 'Rs 25');
+      expect(money(2.5, 'Rs'), 'Rs 2.50');
+      expect(money(12345, 'Rs'), 'Rs 12,345');
+    });
+
+    test('a bill adds medicines, fee and discount, never below zero', () async {
+      final store = await freshStore();
+      final para = store.searchMedicines('para').first;
+      store.addToDraft(para, 10);
+      store.addToDraft(para, 4); // same medicine again merges into one line
+      expect(store.draft.lines, hasLength(1));
+      expect(store.draft.lines.first.quantity, 14);
+      store.updateDraftExtras(doctorFee: 500, discount: 35);
+      expect(store.draft.total, 14 * 2.5 + 500 - 35);
+      store.updateDraftExtras(discount: 99999);
+      expect(store.draft.total, 0);
+    });
+
+    test('generating saves the bill, numbers it and clears the draft', () async {
+      final store = await freshStore();
+      final first = store.settings.nextBillNumber;
+      store.addToDraft(store.medicines.first, 2);
+      final bill = store.generateBill();
+      expect(bill.number, first);
+      expect(store.settings.nextBillNumber, first + 1);
+      expect(store.bills.first.id, bill.id);
+      expect(store.draft.isEmpty, isTrue);
+    });
+
+    test('deleting a bill can be undone', () async {
+      final store = await freshStore();
+      store.addToDraft(store.medicines.first, 1);
+      final bill = store.generateBill();
+      final undo = store.deleteBill(bill);
+      expect(store.bills, isEmpty);
+      undo();
+      expect(store.bills.single.id, bill.id);
+    });
+
+    test('backup round-trips', () async {
+      final store = await freshStore();
+      store.addToDraft(store.medicines.first, 3);
+      store.generateBill();
+      final data = store.exportData();
+      final other = await freshStore(samples: false);
+      other.importData(Map<String, dynamic>.from(data));
+      expect(other.bills, hasLength(1));
+      expect(other.medicines.length, store.medicines.length);
+      expect(() => other.importData({'app': 'something-else'}), throwsFormatException);
+    });
+  });
+
+  testWidgets('first launch shows a friendly welcome', (tester) async {
+    final store = await freshStore(onboarded: false);
+    await tester.pumpWidget(ClinicBillingApp(store: store));
+    expect(find.text('Welcome'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add your first medicine'), findsOneWidget);
+    await tester.tap(find.text('Try with sample medicines'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create a New Bill'), findsOneWidget);
+  });
+
+  testWidgets('a bill can be made by searching, choosing a quantity and generating', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore();
+    await tester.pumpWidget(ClinicBillingApp(store: store));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create a New Bill'), findsOneWidget);
+    expect(find.text('No medicines added yet'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'para');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Paracetamol 500 mg'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add to bill'), findsOneWidget);
+    await tester.tap(find.text('20'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add to bill'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medicine added'), findsOneWidget);
+    expect(store.draft.lines.single.quantity, 20);
+
+    await tester.tap(find.text('Generate Bill'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bill saved successfully'), findsOneWidget);
+    expect(store.bills, hasLength(1));
+    final err = tester.takeException();
+    if (err != null) debugPrint("ERR DETAIL: ${(err as FlutterError).diagnostics.map((d) => d.toString()).join("\n")}");
+    expect(err, isNull);
+  });
+}
