@@ -34,10 +34,18 @@ jobs:
 
       - name: Check secrets
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLINIC_CODE" ]; then
-            echo "::error::Add the CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLINIC_CODE secrets first."
-            exit 1
-          fi
+          for NAME in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLINIC_CODE; do
+            VALUE=$(printf '%s' "${!NAME}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+            if [ -z "$VALUE" ]; then
+              echo "::error::The $NAME secret is missing. Add it under Settings > Secrets and variables > Actions."
+              exit 1
+            fi
+            if [ "$(printf '%s' "$VALUE" | wc -l)" -gt 0 ] || printf '%s' "$VALUE" | grep -q ' '; then
+              echo "::error::The $NAME secret has more than one line or a space in it. Paste only the value itself."
+              exit 1
+            fi
+            echo "$NAME=$VALUE" >> "$GITHUB_ENV"
+          done
           npm i -g wrangler@4 >/dev/null
 
       - name: Workers address
