@@ -1,0 +1,15 @@
+# Shared storage for every phone running the Al-Shamaim billing app:
+# bills in a D1 database and payment screenshots in R2.
+name = "alshamaim-cloud"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "alshamaim-payment-screenshots"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alshamaim-bills"
+database_id = "4d6b7216-22c2-49a8-a6d6-473fb38d612e"

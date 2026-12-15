@@ -8,6 +8,7 @@ import '../widgets/common.dart';
 import '../widgets/medicine_bits.dart';
 import '../widgets/update_card.dart';
 import 'backup_screen.dart';
+import 'clinic_sync_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -100,6 +101,12 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 22),
               SectionLabel('YOUR DATA'),
               _Group(children: [
+                _Row(
+                  icon: Icons.cloud_sync_rounded,
+                  title: 'Clinic sync',
+                  value: clinicSyncStatus(store),
+                  onTap: () => showClinicSync(context),
+                ),
                 _Row(
                   icon: Icons.cloud_done_rounded,
                   title: 'Backup & Restore',

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/bill.dart';
 import '../models/medicine.dart';
 import '../models/settings.dart';
+import 'cloud_config.dart';
 import 'sample_medicines.dart';
 
 /// Holds everything the app knows and saves it on the phone after each change.
@@ -21,6 +22,7 @@ class AppStore extends ChangeNotifier {
   static const _kSettings = 'settings.v1';
   static const _kDraft = 'draft.v1';
   static const _kLastQty = 'lastQty.v1';
+  static const _kCloud = 'cloud.v1';
 
   List<Medicine> medicines = [];
   List<Bill> bills = []; // newest first
@@ -56,12 +58,32 @@ class AppStore extends ChangeNotifier {
       if (d != null) draft = DraftBill.fromJson(Map<String, dynamic>.from(jsonDecode(d) as Map));
       final q = _prefs.getString(_kLastQty);
       if (q != null) lastQuantity = Map<String, int>.from(jsonDecode(q) as Map);
+      final c = _prefs.getString(_kCloud);
+      if (c != null) {
+        final j = Map<String, dynamic>.from(jsonDecode(c) as Map);
+        cloudCode = (j['code'] as String?) ?? '';
+        syncCursor = ((j['cursor'] as num?) ?? 0).toInt();
+        pendingSync = {...((j['pending'] as List?) ?? const []).cast<String>()};
+        final at = j['lastSyncAt'] as String?;
+        lastSyncAt = at == null ? null : DateTime.tryParse(at);
+      }
+      CloudConfig.code = cloudCode;
     } catch (_) {
       // A damaged save should never block billing; start clean instead.
     }
   }
 
-  Future<void> _save({bool medicines = false, bool bills = false, bool settings = false, bool draft = false}) async {
+  Future<void> _save({bool medicines = false, bool bills = false, bool settings = false, bool draft = false, bool cloud = false}) async {
+    if (cloud) {
+      await _prefs.setString(
+          _kCloud,
+          jsonEncode({
+            'code': cloudCode,
+            'cursor': syncCursor,
+            'pending': pendingSync.toList(),
+            'lastSyncAt': lastSyncAt?.toIso8601String(),
+          }));
+    }
     if (medicines) await _prefs.setString(_kMedicines, jsonEncode(this.medicines.map((e) => e.toJson()).toList()));
     if (bills) await _prefs.setString(_kBills, jsonEncode(this.bills.map((e) => e.toJson()).toList()));
     if (settings) await _prefs.setString(_kSettings, jsonEncode(this.settings.toJson()));
@@ -71,9 +93,102 @@ class AppStore extends ChangeNotifier {
     }
   }
 
-  void _changed({bool medicines = false, bool bills = false, bool settings = false, bool draft = false}) {
+  void _changed({bool medicines = false, bool bills = false, bool settings = false, bool draft = false, bool cloud = false}) {
     notifyListeners();
-    unawaited(_save(medicines: medicines, bills: bills, settings: settings, draft: draft));
+    unawaited(_save(medicines: medicines, bills: bills, settings: settings, draft: draft, cloud: cloud));
+  }
+
+  // ---------- sharing bills with the clinic's other phones ----------
+
+  /// The clinic code typed on this phone; empty when not connected.
+  String cloudCode = '';
+
+  /// How far this phone has read the shared list of bill changes.
+  int syncCursor = 0;
+
+  /// Bills changed here that the other phones have not received yet.
+  Set<String> pendingSync = {};
+  DateTime? lastSyncAt;
+
+  /// Set by the sync service.
+  Future<bool> Function()? syncNow;
+  Future<ConnectResult> Function(String code)? connectCloud;
+
+  bool get cloudConnected => CloudConfig.available && cloudCode.isNotEmpty;
+
+  void _markForSync(Iterable<String> ids) {
+    if (cloudCode.isEmpty) return;
+    pendingSync = {...pendingSync, ...ids};
+    unawaited(_save(cloud: true));
+  }
+
+  /// Connects this phone; everything already here is shared, and everything
+  /// shared is fetched.
+  void setCloudCode(String code) {
+    cloudCode = code.trim();
+    CloudConfig.code = cloudCode;
+    syncCursor = 0;
+    pendingSync = cloudCode.isEmpty ? {} : bills.map((b) => b.id).toSet();
+    lastSyncAt = null;
+    _changed(cloud: true);
+  }
+
+  /// The other phones now have these bills. [renumbered] holds bills that got
+  /// a new number because another phone used the same one first.
+  void syncPushed(Iterable<String> ids, Map<String, int> renumbered) {
+    pendingSync = {...pendingSync}..removeAll(ids);
+    if (renumbered.isNotEmpty) {
+      bills = [
+        for (final b in bills)
+          renumbered.containsKey(b.id) ? Bill.fromJson({...b.toJson(), 'number': renumbered[b.id]}) : b,
+      ];
+      _bumpNextNumber();
+      _changed(bills: true, settings: true, cloud: true);
+    } else {
+      unawaited(_save(cloud: true));
+    }
+  }
+
+  /// Takes in bills made, changed or deleted on other phones.
+  void applyRemote(List<Map<String, dynamic>> changes, int cursor) {
+    var list = List.of(bills);
+    for (final c in changes) {
+      final id = c['id'] as String?;
+      if (id == null || pendingSync.contains(id)) continue; // this phone's newer change wins
+      final at = list.indexWhere((b) => b.id == id);
+      if (c['deleted'] == true || c['data'] == null) {
+        if (at >= 0) list.removeAt(at);
+        continue;
+      }
+      var remote = Bill.fromJson(Map<String, dynamic>.from(c['data'] as Map));
+      final local = at >= 0 ? list[at] : null;
+      // Keep this phone's own copy of the screenshot when it is the same one.
+      if (local?.paymentScreenshot != null && local!.cloudScreenshot == remote.cloudScreenshot) {
+        remote = remote.withScreenshot(local.paymentScreenshot, cloud: remote.cloudScreenshot);
+      }
+      if (at >= 0) {
+        list[at] = remote;
+      } else {
+        list.add(remote);
+      }
+    }
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    bills = list;
+    syncCursor = cursor;
+    lastSyncAt = DateTime.now();
+    _bumpNextNumber();
+    _changed(bills: true, settings: true, cloud: true);
+  }
+
+  void markSynced() {
+    lastSyncAt = DateTime.now();
+    _changed(cloud: true);
+  }
+
+  void _bumpNextNumber() {
+    for (final b in bills) {
+      if (b.number >= settings.nextBillNumber) settings.nextBillNumber = b.number + 1;
+    }
   }
 
   // ---------- first launch ----------
@@ -270,6 +385,7 @@ class AppStore extends ChangeNotifier {
       bills = [bill, ...bills];
     }
     draft = DraftBill();
+    _markForSync([bill.id]);
     _changed(bills: true, settings: true, draft: true);
     return bill;
   }
@@ -291,11 +407,13 @@ class AppStore extends ChangeNotifier {
 
   void setScreenshot(String billId, String? path, {String? cloud}) {
     bills = [for (final b in bills) b.id == billId ? b.withScreenshot(path, cloud: cloud) : b];
+    _markForSync([billId]);
     _changed(bills: true);
   }
 
   void setCloudScreenshot(String billId, String? cloud) {
     bills = [for (final b in bills) b.id == billId ? b.withCloud(cloud) : b];
+    _markForSync([billId]);
     _changed(bills: true);
   }
 
@@ -309,11 +427,13 @@ class AppStore extends ChangeNotifier {
   VoidCallback deleteBill(Bill bill) {
     final index = bills.indexWhere((b) => b.id == bill.id);
     bills = bills.where((b) => b.id != bill.id).toList();
+    _markForSync([bill.id]);
     _changed(bills: true);
     return () {
       final list = List.of(bills);
       list.insert(index.clamp(0, list.length), bill);
       bills = list;
+      _markForSync([bill.id]);
       _changed(bills: true);
     };
   }
@@ -366,6 +486,7 @@ class AppStore extends ChangeNotifier {
     medicines = newMeds;
     bills = newBills;
     settings = s..onboarded = true;
+    _markForSync(bills.map((b) => b.id));
     _changed(medicines: true, bills: true, settings: true);
   }
 
@@ -411,3 +532,6 @@ class StoreScope extends InheritedNotifier<AppStore> {
   static AppStore of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
   static AppStore read(BuildContext context) => context.getInheritedWidgetOfExactType<StoreScope>()!.notifier!;
 }
+
+/// The answer when a phone tries to join the clinic's shared storage.
+enum ConnectResult { connected, wrongCode, offline, notAvailable }

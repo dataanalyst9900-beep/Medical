@@ -1,11 +1,12 @@
-# Deploys the payment screenshot service (cloudflare/photos-worker) to Cloudflare.
+# Deploys the shared clinic storage (cloudflare/clinic-cloud) to Cloudflare:
+# bills in D1 and payment screenshots in R2, shared by every phone.
 #
 # Needs repository secrets:
-#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit" and "Workers R2 Storage: Edit"
+#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit", "Workers R2 Storage: Edit" and "D1: Edit"
 #   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
-#   PHOTO_UPLOAD_KEY       a long random password shared by the app and the service
+#   CLINIC_CODE            the code typed into each phone once (Settings > Clinic sync)
 
-name: Deploy photo storage
+name: Deploy clinic storage
 
 on:
   push:
@@ -18,12 +19,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Check secrets
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          C: ${{ secrets.CLINIC_CODE }}
+        run: |
+          if [ -z "$T" ] || [ -z "$A" ] || [ -z "$C" ]; then
+            echo "::error::Add the CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLINIC_CODE secrets first."
+            exit 1
+          fi
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: cloudflare/photos-worker
+          workingDirectory: cloudflare/clinic-cloud
           secrets: |
-            UPLOAD_KEY
+            CLINIC_CODE
         env:
-          UPLOAD_KEY: ${{ secrets.PHOTO_UPLOAD_KEY }}
+          CLINIC_CODE: ${{ secrets.CLINIC_CODE }}

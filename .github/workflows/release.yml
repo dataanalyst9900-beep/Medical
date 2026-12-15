@@ -61,32 +61,30 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Find photo storage address
+      - name: Find clinic storage address
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          # The app uploads payment screenshots to the Cloudflare service.
-          # Without the Cloudflare secrets the app still works, keeping photos on the phone only.
+          # Phones share bills and payment screenshots through the Cloudflare service.
+          # Without the Cloudflare secrets the app still works, keeping everything on each phone.
           URL=""
           if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
             SUB=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" \
               "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty') || true
-            [ -n "$SUB" ] && URL="https://alshamaim-photos.$SUB.workers.dev"
+            [ -n "$SUB" ] && URL="https://alshamaim-cloud.$SUB.workers.dev"
           fi
-          if [ -z "$URL" ]; then echo "::warning::Cloud photo storage is not set up; screenshots stay on phones only."; fi
-          echo "PHOTO_UPLOAD_URL=$URL" >> "$GITHUB_ENV"
+          if [ -z "$URL" ]; then echo "::warning::Clinic storage is not set up; bills and photos stay on each phone."; fi
+          echo "CLOUD_URL=$URL" >> "$GITHUB_ENV"
 
       - name: Build APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: alshamaim
-          PHOTO_UPLOAD_KEY: ${{ secrets.PHOTO_UPLOAD_KEY }}
         run: |
           flutter build apk --release --build-name "$VERSION" --build-number "$BUILD" \
-            --dart-define=PHOTO_UPLOAD_URL="$PHOTO_UPLOAD_URL" \
-            --dart-define=PHOTO_UPLOAD_KEY="$PHOTO_UPLOAD_KEY"
+            --dart-define=CLOUD_URL="$CLOUD_URL"
 
       - name: Prepare release files
         run: |

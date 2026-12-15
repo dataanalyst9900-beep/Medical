@@ -75,15 +75,24 @@ always shows a one-tap confirmation.
 The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`
 (key alias `alshamaim`). Keep a safe copy of the key: updates signed with a different key are refused by phones.
 
-### Payment screenshots in Cloudflare
+### Shared bills and photos (Cloudflare)
 
-Screenshots are kept on the phone and also uploaded to a private Cloudflare R2 bucket
-(`alshamaim-payment-screenshots`) through a small Worker ([`cloudflare/photos-worker`](cloudflare/photos-worker)).
-The Worker only accepts images with the upload key and has no list or delete. It is deployed by
-[`.github/workflows/cloudflare.yml`](.github/workflows/cloudflare.yml), which needs the secrets
-`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `PHOTO_UPLOAD_KEY`. The release build reads the Worker address
-from Cloudflare and builds it into the app. Without these secrets the app still works and keeps photos on
-the phone only; it uploads anything waiting once a build with storage arrives.
+Every phone with the app can share the same bills and payment screenshots. Bills live in a Cloudflare D1
+database (`alshamaim-bills`) and screenshots in R2 (`alshamaim-payment-screenshots`), behind one small Worker
+([`cloudflare/clinic-cloud`](cloudflare/clinic-cloud)). Each phone is connected once under
+**Settings > Clinic sync** by pasting the clinic code; the code is not inside the public app download.
+
+- New, edited and deleted bills are sent within a few seconds; other phones fetch changes every 30 seconds
+  while open, when the app comes back to the screen, and on pull-down in Bills.
+- Without internet nothing is lost: changes wait on the phone and go later.
+- If two phones make the same bill number while offline, the later one gets the next free number.
+
+The Worker is deployed by [`.github/workflows/cloudflare.yml`](.github/workflows/cloudflare.yml), which needs the
+secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts, Workers R2 Storage and D1: Edit), `CLOUDFLARE_ACCOUNT_ID` and
+`CLINIC_CODE`. The release build reads the Worker address from Cloudflare and builds it into the app.
+
+To try it locally: put `CLINIC_CODE=test` in `cloudflare/clinic-cloud/.dev.vars`, run `npx wrangler dev` there, then
+`flutter test test/cloud --dart-define=CLOUD_URL=http://127.0.0.1:8787 --dart-define=TEST_CLINIC_CODE=test`.
 
 ## Tests and design review
 
