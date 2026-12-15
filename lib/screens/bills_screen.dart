@@ -191,7 +191,7 @@ class _BillTile extends StatelessWidget {
               ? const IconBubble(Icons.receipt_long_rounded, size: 46)
               : ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(width: 46, height: 46, child: ScreenshotImage(bill.paymentScreenshot!)),
+                  child: SizedBox(width: 46, height: 46, child: ScreenshotImage(bill.paymentScreenshot!, cloudKey: bill.cloudScreenshot)),
                 ),
           const SizedBox(width: 14),
           Expanded(

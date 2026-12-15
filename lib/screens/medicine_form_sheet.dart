@@ -58,7 +58,7 @@ class _MedicineFormState extends State<_MedicineForm> {
     super.dispose();
   }
 
-  bool get _soldWhole => _form.suggestedQty == 1 && _form != MedicineForm.sachet && _form != MedicineForm.injection;
+  bool get _soldWhole => _form == MedicineForm.service || (_form.suggestedQty == 1 && _form != MedicineForm.sachet && _form != MedicineForm.injection);
 
   int get _unitsValue {
     final u = int.tryParse(_units.text.trim());
@@ -136,7 +136,7 @@ class _MedicineFormState extends State<_MedicineForm> {
           ]),
           const SizedBox(height: 18),
           LabeledField(
-            label: _soldWhole ? 'Price of one $unitWord' : 'Price of one ${_form.packWord}',
+            label: _form == MedicineForm.service ? 'Price of the service' : _soldWhole ? 'Price of one $unitWord' : 'Price of one ${_form.packWord}',
             controller: _price,
             focusNode: _priceFocus,
             hint: '0',

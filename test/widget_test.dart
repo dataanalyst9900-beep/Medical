@@ -1,6 +1,7 @@
 import 'package:clinic_billing/data/app_store.dart';
 import 'package:clinic_billing/main.dart';
 import 'package:clinic_billing/models/medicine.dart';
+import 'package:clinic_billing/services/whatsapp_share.dart';
 import 'package:clinic_billing/util/format.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +56,37 @@ void main() {
       expect(store.bills, isEmpty);
       undo();
       expect(store.bills.single.id, bill.id);
+    });
+
+    test('other items like an ultrasound can be added and a bill edited', () async {
+      final store = await freshStore();
+      store.addToDraft(store.medicines.first, 2);
+      store.addCustomItem('Ultrasound', 1500);
+      expect(store.draft.lines, hasLength(2));
+      expect(store.draft.lines.last.isCustom, isTrue);
+      store.updateDraftExtras(customerPhone: '0300 1234567');
+      final bill = store.generateBill();
+      final next = store.settings.nextBillNumber;
+      store.startEditing(bill);
+      expect(store.draft.isEditing, isTrue);
+      expect(store.draft.customerPhone, '0300 1234567');
+      store.removeLine(store.draft.lines.first.medicineId);
+      final edited = store.generateBill();
+      expect(edited.id, bill.id);
+      expect(edited.number, bill.number);
+      expect(edited.total, 1500);
+      expect(edited.editedAt, isNotNull);
+      expect(store.bills, hasLength(1));
+      expect(store.settings.nextBillNumber, next);
+      expect(store.draft.isEditing, isFalse);
+    });
+
+    test('phone numbers become WhatsApp numbers', () {
+      expect(whatsappNumber('0300 1234567'), '923001234567');
+      expect(whatsappNumber('+92 300-1234567'), '923001234567');
+      expect(whatsappNumber('3001234567'), '923001234567');
+      expect(whatsappNumber(''), isNull);
+      expect(whatsappNumber('12'), isNull);
     });
 
     test('backup round-trips', () async {

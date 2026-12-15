@@ -30,6 +30,15 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.bills"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bill_paths" />
+        </provider>
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
         <receiver android:name=".UpdatedReceiver" android:exported="false">
             <intent-filter>
@@ -48,6 +57,8 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <!-- Lets "Update now" open the download link in a browser. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />

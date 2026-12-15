@@ -9,6 +9,7 @@ import '../brand.dart';
 import '../models/bill.dart';
 import '../models/settings.dart';
 import '../util/format.dart';
+import 'whatsapp_share.dart';
 
 /// Builds a clean printable bill (sized for an 80 mm receipt roll by default).
 class PdfInvoice {
@@ -38,10 +39,11 @@ class PdfInvoice {
         pw.Divider(color: grey, thickness: 0.4),
         row('Bill #${bill.number}', fullDate(bill.createdAt)),
         row('Patient', bill.displayPatient),
+        if (bill.customerPhone.trim().isNotEmpty) row('Phone', bill.customerPhone.trim()),
         pw.Divider(color: grey, thickness: 0.4),
         for (final l in bill.lines) ...[
           pw.Text(l.name, style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-          row('  ${l.quantity} ${plural(l.unit, l.quantity)} x ${money(l.unitPrice, c)}', money(l.amount, c)),
+          row(l.showsUnitPrice ? '  ${l.quantityLabel} x ${money(l.unitPrice, c)}' : '  ${l.quantityLabel}', money(l.amount, c)),
         ],
         pw.Divider(color: grey, thickness: 0.4),
         if (bill.hasExtras) row('Medicines', money(bill.medicinesTotal, c)),
@@ -57,9 +59,16 @@ class PdfInvoice {
     return doc.save();
   }
 
-  static Future<void> print(Bill bill, ClinicSettings s) =>
-      Printing.layoutPdf(name: 'Bill ${bill.number}', onLayout: (format) => build(bill, s));
-
-  static Future<void> share(Bill bill, ClinicSettings s) async =>
-      Printing.sharePdf(bytes: await build(bill, s, format: PdfPageFormat.a5), filename: 'Bill-${bill.number}.pdf');
+  /// Sends the bill. With a customer number, WhatsApp opens straight in their
+  /// chat with the PDF attached; otherwise the phone's share menu opens.
+  static Future<void> share(Bill bill, ClinicSettings s) async {
+    final pdf = await build(bill, s, format: PdfPageFormat.a5);
+    final name = 'Bill-${bill.number}.pdf';
+    final phone = whatsappNumber(bill.customerPhone);
+    if (phone != null) {
+      final message = 'Your bill from ${s.displayName}: Bill #${bill.number}, total ${money(bill.total, s.currency)}.';
+      if (await WhatsAppShare.sendPdf(pdf, name, phone, message)) return;
+    }
+    await Printing.sharePdf(bytes: pdf, filename: name);
+  }
 }

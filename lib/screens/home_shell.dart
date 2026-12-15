@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/app_store.dart';
 import 'bills_screen.dart';
 import 'medicines_screen.dart';
 import 'new_bill_screen.dart';
@@ -16,10 +17,32 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   late int _tab = widget.initialTab;
+  ValueNotifier<int>? _requests;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final n = StoreScope.read(context).tab;
+    if (n != _requests) {
+      _requests?.removeListener(_onRequest);
+      _requests = n..addListener(_onRequest);
+    }
+  }
+
+  @override
+  void dispose() {
+    _requests?.removeListener(_onRequest);
+    super.dispose();
+  }
+
+  void _onRequest() {
+    if (_requests!.value != _tab) _go(_requests!.value);
+  }
 
   void _go(int i) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = i);
+    _requests?.value = i; // keep the shared value in step
   }
 
   @override

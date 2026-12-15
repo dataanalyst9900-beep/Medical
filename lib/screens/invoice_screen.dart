@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import '../models/bill.dart';
 import '../models/settings.dart';
+import '../services/cloud_photos.dart';
 import '../services/pdf_invoice.dart';
 import '../services/screenshot_service.dart';
 import '../theme/app_theme.dart';
@@ -42,6 +43,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         final old = bill.paymentScreenshot;
         store.setScreenshot(bill.id, path);
         if (old != null) await ScreenshotService.forget(old);
+        final updated = store.billById(bill.id);
+        if (updated != null) store.uploadScreenshot?.call(updated);
         if (mounted) showToast(context, 'Payment screenshot attached');
       }, "Couldn't open your photos. Please try again.");
 
@@ -51,8 +54,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     if (!ok || !mounted) return;
     final store = StoreScope.read(context);
     final path = bill.paymentScreenshot;
+    final cloud = bill.cloudScreenshot;
     store.setScreenshot(bill.id, null);
-    showToast(context, 'Screenshot removed', onUndo: () => store.setScreenshot(bill.id, path));
+    showToast(context, 'Screenshot removed', onUndo: () => store.setScreenshot(bill.id, path, cloud: cloud));
   }
 
   Future<void> _delete(Bill bill) async {
@@ -68,6 +72,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       duration: const Duration(seconds: 5),
+      persist: false,
       content: Row(children: const [
         Icon(Icons.check_circle_rounded, color: Color(0xFF7FE0CF), size: 22),
         SizedBox(width: 12),
@@ -75,6 +80,12 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
       ]),
       action: SnackBarAction(label: 'Undo', onPressed: undo),
     ));
+  }
+
+  void _edit(Bill bill) {
+    final store = StoreScope.read(context);
+    store.startEditing(bill);
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
@@ -93,6 +104,11 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             child: Row(children: [
               BackCircleButton(icon: widget.justCreated ? Icons.close_rounded : Icons.arrow_back_rounded, label: widget.justCreated ? 'Close' : 'Back'),
               const Spacer(),
+              TextButton.icon(
+                onPressed: () => _edit(bill),
+                icon: const Icon(Icons.edit_rounded, size: 20),
+                label: const Text('Edit bill'),
+              ),
               if (!widget.justCreated)
                 PopupMenuButton<String>(
                   tooltip: 'More options',
@@ -114,27 +130,20 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           ),
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.page, 8, AppSpace.page, 20), children: [
-              if (widget.justCreated) const _SuccessBanner() else _HistoryTitle(bill: bill),
+              if (widget.justCreated) _SuccessBanner(edited: bill.editedAt != null) else _HistoryTitle(bill: bill),
               const SizedBox(height: 18),
               _Receipt(bill: bill, settings: s),
               const SizedBox(height: 14),
-              Row(children: [
-                Expanded(
-                  child: SoftButton(
-                    label: 'Print',
-                    icon: Icons.print_rounded,
-                    onPressed: () => _run(() => PdfInvoice.print(bill, s), "Couldn't reach a printer. Please check it is on."),
-                  ),
+              SoftButton(
+                label: bill.customerPhone.trim().isEmpty ? 'Share bill (PDF)' : 'Send on WhatsApp',
+                icon: bill.customerPhone.trim().isEmpty ? Icons.ios_share_rounded : Icons.chat_rounded,
+                onPressed: () => _run(() => PdfInvoice.share(bill, s), "Couldn't share the bill. Please try again."),
+              ),
+              if (bill.customerPhone.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text('PDF goes to ${bill.customerPhone.trim()}', style: AppText.secondary.copyWith(fontSize: 13.5), textAlign: TextAlign.center),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: SoftButton(
-                    label: 'Share',
-                    icon: Icons.ios_share_rounded,
-                    onPressed: () => _run(() => PdfInvoice.share(bill, s), "Couldn't share the bill. Please try again."),
-                  ),
-                ),
-              ]),
               const SizedBox(height: 22),
               SectionLabel('PAYMENT SCREENSHOT'),
               _PaymentCard(
@@ -143,7 +152,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 onRemove: () => _removeShot(bill),
                 onOpen: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => ScreenshotViewer(path: bill.paymentScreenshot!, title: 'Bill #${bill.number} payment')),
+                  MaterialPageRoute(
+              builder: (_) => ScreenshotViewer(path: bill.paymentScreenshot!, cloudKey: bill.cloudScreenshot, title: 'Bill #${bill.number} payment')),
                 ),
               ),
             ]),
@@ -160,7 +170,8 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 }
 
 class _SuccessBanner extends StatelessWidget {
-  const _SuccessBanner();
+  const _SuccessBanner({this.edited = false});
+  final bool edited;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
@@ -176,9 +187,9 @@ class _SuccessBanner extends StatelessWidget {
             child: const Icon(Icons.check_rounded, color: Colors.white, size: 44),
           ),
           const SizedBox(height: 12),
-          Text('Bill saved successfully', style: AppText.title),
+          Text(edited ? 'Changes saved' : 'Bill saved successfully', style: AppText.title),
           const SizedBox(height: 4),
-          Text('Print it, share it, or start the next one.', style: AppText.secondary),
+          Text('Send it to the patient, or start the next one.', style: AppText.secondary),
         ]),
       );
 }
@@ -190,7 +201,7 @@ class _HistoryTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Bill #${bill.number}', style: AppText.hero.copyWith(fontSize: 28)),
-        Text('${friendlyDate(bill.createdAt)}, ${timeOf(bill.createdAt)}', style: AppText.secondary),
+        Text('${friendlyDate(bill.createdAt)}, ${timeOf(bill.createdAt)}${bill.editedAt != null ? ' · edited' : ''}', style: AppText.secondary),
       ]);
 }
 
@@ -249,7 +260,8 @@ class _Receipt extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(l.name, style: AppText.bodyStrong),
-                  Text('${l.quantity} ${plural(l.unit, l.quantity)} × ${money(l.unitPrice, c)}', style: AppText.secondary.copyWith(fontSize: 14)),
+                  Text(l.showsUnitPrice ? '${l.quantityLabel} × ${money(l.unitPrice, c)}' : l.quantityLabel,
+                      style: AppText.secondary.copyWith(fontSize: 14)),
                 ]),
               ),
               Text(money(l.amount, c), style: AppText.money),
@@ -315,7 +327,7 @@ class _PaymentCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: SizedBox(width: 64, height: 84, child: ScreenshotImage(path)),
+            child: SizedBox(width: 64, height: 84, child: ScreenshotImage(path, cloudKey: bill.cloudScreenshot)),
           ),
         ),
         const SizedBox(width: 14),
@@ -326,6 +338,12 @@ class _PaymentCard extends StatelessWidget {
               const SizedBox(width: 6),
               Flexible(child: Text('Payment screenshot attached', style: AppText.bodyStrong.copyWith(fontSize: 15))),
             ]),
+            if (CloudPhotos.enabled)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(bill.cloudScreenshot != null ? 'Saved to cloud' : 'Saving to cloud…',
+                    style: AppText.secondary.copyWith(fontSize: 13)),
+              ),
             const SizedBox(height: 2),
             Wrap(children: [
               TextButton(onPressed: onOpen, child: const Text('View')),

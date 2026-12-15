@@ -13,6 +13,7 @@ IconData formIcon(MedicineForm f) => switch (f) {
       MedicineForm.drops => Icons.water_drop_rounded,
       MedicineForm.cream => Icons.sanitizer_rounded,
       MedicineForm.sachet => Icons.inventory_2_rounded,
+      MedicineForm.service => Icons.monitor_heart_rounded,
       MedicineForm.other => Icons.medical_services_rounded,
     };
 
@@ -35,14 +36,14 @@ class MedicineRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(medicine.name, style: AppText.bodyStrong.copyWith(fontSize: 17), maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 3),
-              Text('${medicine.packDescription} · ${money(medicine.packPrice, currency)}',
+              Text(medicine.isService ? 'Service' : '${medicine.packDescription} · ${money(medicine.packPrice, currency)}',
                   style: AppText.secondary, maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(money(medicine.unitPrice, currency), style: AppText.money.copyWith(fontSize: 17, color: AppColors.tealDark)),
-            Text('per ${medicine.unit}', style: AppText.secondary.copyWith(fontSize: 13.5)),
+            if (!medicine.isService) Text('per ${medicine.unit}', style: AppText.secondary.copyWith(fontSize: 13.5)),
           ]),
           if (trailingIcon != null) ...[const SizedBox(width: 6), Icon(trailingIcon, color: AppColors.muted)],
         ]),

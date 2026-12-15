@@ -44,6 +44,15 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "shareWhatsApp" -> {
+                    val ok = WhatsAppShare.share(
+                        this,
+                        call.argument<String>("path") ?: "",
+                        call.argument<String>("phone") ?: "",
+                        call.argument<String>("message") ?: "",
+                    )
+                    result.success(ok)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -17,10 +17,14 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
   "Add to bill" and then "Generate Bill" stay pinned at the bottom, one clear action at a time.
 - **Prices without maths**: a medicine is entered once as a pack ("box of 100 tablets for Rs 250");
   every bill charges per tablet automatically.
-- **Optional extras** (patient name, doctor's fee, other charges, discount) sit behind one
-  "Optional" section so they never get in the way.
-- **Bill saved** screen with a receipt preview, Print (80 mm receipt printers or any printer via
-  Android), Share as PDF, and **payment screenshot** attachment.
+- Items sit in one tidy list with a small − / + per line (− becomes a bin at 1).
+- **Other item** adds one-off charges such as an Ultrasound or Lab test with their price. Regular
+  services can also be saved in Medicines with the type **Service** (price only, no pack).
+- **Patient & fees** (patient name, WhatsApp number, doctor's fee, discount) opens in a sheet so the
+  screen stays calm.
+- **Bill saved** screen with a receipt preview, **Send on WhatsApp** (the PDF opens straight in the
+  patient's WhatsApp chat when a number is set, otherwise the normal share sheet), **Edit bill**
+  (same bill number, marked as edited) and **payment screenshot** attachment.
 - **Bills** history by Today / This week / All, search by bill number, patient or medicine, and a
   filter for bills with payment screenshots.
 - **Medicines** catalogue with add, edit and delete. An empty catalogue shows one action,
@@ -70,6 +74,16 @@ always shows a one-tap confirmation.
 
 The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`
 (key alias `alshamaim`). Keep a safe copy of the key: updates signed with a different key are refused by phones.
+
+### Payment screenshots in Cloudflare
+
+Screenshots are kept on the phone and also uploaded to a private Cloudflare R2 bucket
+(`alshamaim-payment-screenshots`) through a small Worker ([`cloudflare/photos-worker`](cloudflare/photos-worker)).
+The Worker only accepts images with the upload key and has no list or delete. It is deployed by
+[`.github/workflows/cloudflare.yml`](.github/workflows/cloudflare.yml), which needs the secrets
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `PHOTO_UPLOAD_KEY`. The release build reads the Worker address
+from Cloudflare and builds it into the app. Without these secrets the app still works and keeps photos on
+the phone only; it uploads anything waiting once a build with storage arrives.
 
 ## Tests and design review
 

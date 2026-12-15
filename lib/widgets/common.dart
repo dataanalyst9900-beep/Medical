@@ -271,7 +271,10 @@ void showToast(BuildContext context, String message, {VoidCallback? onUndo, Icon
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(SnackBar(
-    duration: Duration(milliseconds: onUndo != null ? 5000 : 2600),
+    duration: Duration(milliseconds: onUndo != null ? 4000 : 2200),
+    // Messages with Undo would otherwise stay until tapped.
+    persist: false,
+    showCloseIcon: false,
     margin: EdgeInsets.fromLTRB(16, 0, 16, 12 + lift),
     content: Row(children: [
       Icon(icon, color: const Color(0xFF7FE0CF), size: 22),

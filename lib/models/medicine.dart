@@ -8,6 +8,7 @@ enum MedicineForm {
   drops('Drops', 'bottle', 'bottle', 1),
   cream('Cream', 'tube', 'tube', 1),
   sachet('Sachet', 'sachet', 'box', 1),
+  service('Service', 'service', 'service', 1),
   other('Other', 'item', 'pack', 1);
 
   const MedicineForm(this.label, this.unit, this.packWord, this.suggestedQty);
@@ -44,7 +45,12 @@ class Medicine {
 
   String get unit => form.unit;
 
-  String get packDescription => unitsPerPack <= 1
+  /// Services (ultrasound, lab test, dressing…) have one fixed price.
+  bool get isService => form == MedicineForm.service;
+
+  String get packDescription => isService
+      ? 'Service'
+      : unitsPerPack <= 1
       ? '1 ${form.unit}'
       : '${form.packWord[0].toUpperCase()}${form.packWord.substring(1)} of $unitsPerPack ${form.unit}s';
 

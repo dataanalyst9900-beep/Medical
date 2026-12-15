@@ -181,8 +181,21 @@ class AppStore extends ChangeNotifier {
     _changed(draft: true);
   }
 
-  void updateDraftExtras({String? patientName, double? doctorFee, double? otherCharges, double? discount}) {
+  /// Adds something typed straight onto the bill, such as an ultrasound.
+  void addCustomItem(String name, double price, {int quantity = 1}) {
+    draft.lines.add(BillLine(
+      medicineId: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      name: name.trim(),
+      unit: '',
+      quantity: quantity,
+      unitPrice: price,
+    ));
+    _changed(draft: true);
+  }
+
+  void updateDraftExtras({String? patientName, String? customerPhone, double? doctorFee, double? otherCharges, double? discount}) {
     if (patientName != null) draft.patientName = patientName;
+    if (customerPhone != null) draft.customerPhone = customerPhone;
     if (doctorFee != null) draft.doctorFee = doctorFee;
     if (otherCharges != null) draft.otherCharges = otherCharges;
     if (discount != null) draft.discount = discount;
@@ -201,25 +214,71 @@ class AppStore extends ChangeNotifier {
     _changed(draft: true);
   }
 
-  Bill generateBill() {
-    final bill = Bill(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      number: settings.nextBillNumber,
-      createdAt: DateTime.now(),
-      lines: List.of(draft.lines),
-      patientName: draft.patientName.trim(),
-      doctorFee: draft.doctorFee,
-      otherCharges: draft.otherCharges,
-      discount: draft.discount > draft.medicinesTotal + draft.doctorFee + draft.otherCharges
-          ? draft.medicinesTotal + draft.doctorFee + draft.otherCharges
-          : draft.discount,
+  /// Opens a saved bill on the New Bill screen so it can be changed.
+  /// Whatever was being typed before is kept so it can come back on Cancel.
+  DraftBill startEditing(Bill bill) {
+    final before = draft.copy();
+    draft = DraftBill(
+      lines: List.of(bill.lines),
+      patientName: bill.patientName,
+      customerPhone: bill.customerPhone,
+      doctorFee: bill.doctorFee,
+      otherCharges: bill.otherCharges,
+      discount: bill.discount,
+      editingBillId: bill.id,
+      editingBillNumber: bill.number,
     );
-    settings.nextBillNumber += 1;
-    bills = [bill, ...bills];
+    _changed(draft: true);
+    requestTab(0);
+    return before;
+  }
+
+  Bill generateBill() {
+    final ceiling = draft.medicinesTotal + draft.doctorFee + draft.otherCharges;
+    final discount = draft.discount > ceiling ? ceiling : draft.discount;
+    final original = draft.editingBillId == null ? null : billById(draft.editingBillId!);
+    Bill bill;
+    if (original != null) {
+      bill = Bill(
+        id: original.id,
+        number: original.number,
+        createdAt: original.createdAt,
+        lines: List.of(draft.lines),
+        patientName: draft.patientName.trim(),
+        customerPhone: draft.customerPhone.trim(),
+        doctorFee: draft.doctorFee,
+        otherCharges: draft.otherCharges,
+        discount: discount,
+        paymentScreenshot: original.paymentScreenshot,
+        cloudScreenshot: original.cloudScreenshot,
+        editedAt: DateTime.now(),
+      );
+      bills = [for (final b in bills) b.id == bill.id ? bill : b];
+    } else {
+      bill = Bill(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        number: settings.nextBillNumber,
+        createdAt: DateTime.now(),
+        lines: List.of(draft.lines),
+        patientName: draft.patientName.trim(),
+        customerPhone: draft.customerPhone.trim(),
+        doctorFee: draft.doctorFee,
+        otherCharges: draft.otherCharges,
+        discount: discount,
+      );
+      settings.nextBillNumber += 1;
+      bills = [bill, ...bills];
+    }
     draft = DraftBill();
     _changed(bills: true, settings: true, draft: true);
     return bill;
   }
+
+  // ---------- moving between sections ----------
+
+  /// The bottom section to show (0 New Bill, 1 Medicines, 2 Bills, 3 Overview).
+  final tab = ValueNotifier<int>(0);
+  void requestTab(int i) => tab.value = i;
 
   // ---------- saved bills ----------
 
@@ -230,10 +289,22 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  void setScreenshot(String billId, String? path) {
-    bills = [for (final b in bills) b.id == billId ? b.withScreenshot(path) : b];
+  void setScreenshot(String billId, String? path, {String? cloud}) {
+    bills = [for (final b in bills) b.id == billId ? b.withScreenshot(path, cloud: cloud) : b];
     _changed(bills: true);
   }
+
+  void setCloudScreenshot(String billId, String? cloud) {
+    bills = [for (final b in bills) b.id == billId ? b.withCloud(cloud) : b];
+    _changed(bills: true);
+  }
+
+  /// Bills whose screenshot is on the phone but not yet in cloud storage.
+  List<Bill> get screenshotsToUpload =>
+      bills.where((b) => b.paymentScreenshot != null && b.cloudScreenshot == null).toList();
+
+  /// Lets screens start a cloud upload without knowing how it works.
+  void Function(Bill bill)? uploadScreenshot;
 
   VoidCallback deleteBill(Bill bill) {
     final index = bills.indexWhere((b) => b.id == bill.id);
@@ -289,7 +360,7 @@ class AppStore extends ChangeNotifier {
     final newMeds = (data['medicines'] as List).map((e) => Medicine.fromJson(Map<String, dynamic>.from(e as Map))).toList();
     final newBills = (data['bills'] as List).map((e) {
       final b = Bill.fromJson(Map<String, dynamic>.from(e as Map));
-      return screenshotPaths.containsKey(b.id) ? b.withScreenshot(screenshotPaths[b.id]) : b;
+      return screenshotPaths.containsKey(b.id) ? b.withScreenshot(screenshotPaths[b.id], cloud: b.cloudScreenshot) : b;
     }).toList();
     final s = ClinicSettings.fromJson(Map<String, dynamic>.from(data['settings'] as Map));
     medicines = newMeds;

@@ -6,6 +6,7 @@ import 'brand.dart';
 import 'data/app_store.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
+import 'services/cloud_photos.dart';
 import 'services/update_service.dart';
 import 'theme/app_theme.dart';
 
@@ -24,6 +25,7 @@ Future<void> main() async {
   store.checkForUpdate = updater.check;
   runApp(ClinicBillingApp(store: store));
   updater.start();
+  CloudPhotos(store).start();
 }
 
 class ClinicBillingApp extends StatelessWidget {

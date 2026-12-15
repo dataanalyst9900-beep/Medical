@@ -1,0 +1,29 @@
+# Deploys the payment screenshot service (cloudflare/photos-worker) to Cloudflare.
+#
+# Needs repository secrets:
+#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit" and "Workers R2 Storage: Edit"
+#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
+#   PHOTO_UPLOAD_KEY       a long random password shared by the app and the service
+
+name: Deploy photo storage
+
+on:
+  push:
+    branches: [main]
+    paths: ['cloudflare/**', '.github/workflows/cloudflare.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloudflare/photos-worker
+          secrets: |
+            UPLOAD_KEY
+        env:
+          UPLOAD_KEY: ${{ secrets.PHOTO_UPLOAD_KEY }}
