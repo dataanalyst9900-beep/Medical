@@ -231,7 +231,6 @@ class PdfInvoice {
           pw.SizedBox(height: 4),
           pw.Text('Prices include all items dispensed and services provided at the centre on the date above.',
               style: st(8.5, color: _muted)),
-          pw.Text('Please keep this invoice for your records, insurance or reimbursement claims.', style: st(8.5, color: _muted)),
         ]),
       ),
       pw.SizedBox(width: 30),
