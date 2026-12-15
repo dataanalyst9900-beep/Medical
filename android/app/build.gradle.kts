@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -5,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.clinicbilling.clinic_billing"
+    namespace = "com.alshamaim.billing"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +17,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.clinicbilling.clinic_billing"
+        applicationId = "com.alshamaim.billing"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +30,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // Release signing: from android/key.properties locally, or environment variables in CI.
+    // Every update must be signed with the same key, or phones will refuse it.
+    val keyProps = Properties().apply {
+        val f = rootProject.file("key.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun key(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
+    val storePath = key("storeFile", "ANDROID_KEYSTORE_PATH")
+
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = key("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = key("keyAlias", "ANDROID_KEY_ALIAS")
+                keyPassword = key("keyPassword", "ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (storePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 }

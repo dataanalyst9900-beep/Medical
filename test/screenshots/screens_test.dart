@@ -9,6 +9,7 @@ library;
 
 import 'dart:io';
 
+import 'package:clinic_billing/brand.dart';
 import 'package:clinic_billing/data/app_store.dart';
 import 'package:clinic_billing/main.dart';
 import 'package:clinic_billing/models/bill.dart';
@@ -44,7 +45,7 @@ Future<AppStore> _store({bool onboarded = true, bool medicines = true, bool hist
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
   if (!onboarded) return store;
-  store.finishOnboarding(clinicName: 'City Care Clinic', withSamples: medicines);
+  store.finishOnboarding(clinicName: 'Al-Shamaim Gynaemed Centre', withSamples: medicines);
   store.updateSettings((s) {
     s.address = 'Main Boulevard, Lahore';
     s.phone = '0300 1234567';
@@ -73,7 +74,7 @@ Future<AppStore> _store({bool onboarded = true, bool medicines = true, bool hist
 void main() {
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-        appName: 'Clinic Billing', packageName: 'com.clinicbilling.clinic_billing', version: '1.0.0', buildNumber: '1', buildSignature: '');
+        appName: 'Al-Shamaim', packageName: 'com.alshamaim.billing', version: '1.0.0', buildNumber: '1', buildSignature: '');
     await _loadFonts();
   });
 
@@ -91,6 +92,13 @@ void main() {
         addTearDown(t.view.reset);
         addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
         await t.pumpWidget(ClinicBillingApp(store: store));
+        // Asset images load asynchronously; decode the logos before taking pictures.
+        final ctx = t.element(find.byType(MaterialApp));
+        await t.runAsync(() async {
+          for (final a in [Brand.logoFull, Brand.logoMark]) {
+            await precacheImage(AssetImage(a), ctx);
+          }
+        });
         await t.pumpAndSettle();
       }
 
@@ -168,7 +176,7 @@ void main() {
 
       testWidgets('15 bills and overview', (t) async {
         final store = await _store();
-        store.setUpdate(const UpdateInfo(version: '1.1.0', notes: 'Faster medicine search and clearer printed bills.', url: 'https://example.com'));
+        store.setUpdate(const UpdateInfo(version: '1.0.12', needsTap: true));
         await boot(t, store);
         await t.tap(find.text('Bills'));
         await shot(t, '15_bills');

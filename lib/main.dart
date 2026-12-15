@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'brand.dart';
 import 'data/app_store.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
@@ -18,8 +19,11 @@ Future<void> main() async {
   ));
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs);
+  final updater = Updater(store);
+  store.installUpdate = updater.installNow;
+  store.checkForUpdate = updater.check;
   runApp(ClinicBillingApp(store: store));
-  UpdateService.check(store);
+  updater.start();
 }
 
 class ClinicBillingApp extends StatelessWidget {
@@ -30,7 +34,7 @@ class ClinicBillingApp extends StatelessWidget {
   Widget build(BuildContext context) => StoreScope(
         store: store,
         child: MaterialApp(
-          title: 'Clinic Billing',
+          title: Brand.appName,
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
           // Keep text readable but stop very large system font sizes breaking layouts.

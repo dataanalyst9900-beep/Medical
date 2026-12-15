@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../brand.dart';
 import '../theme/app_theme.dart';
 
 /// A white rounded card with a hairline border and a very soft shadow.
@@ -63,7 +64,7 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
         // On narrow phones the words matter more than the icon, so the icon goes.
-        final showIcon = icon != null && (!box.hasBoundedWidth || box.maxWidth >= 200);
+        final showIcon = icon != null && (!box.hasBoundedWidth || box.maxWidth >= 180);
         final button = FilledButton(
           onPressed: onPressed == null
               ? null
@@ -331,18 +332,13 @@ Future<bool> confirmAction(
   return result ?? false;
 }
 
-/// The clinic's mark: a soft teal rounded square with a medical cross.
+/// The clinic's mark: the caring hands and cross from the clinic logo.
 class ClinicMark extends StatelessWidget {
   const ClinicMark({super.key, this.size = 36});
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(color: AppColors.teal, borderRadius: BorderRadius.circular(size * 0.3)),
-        child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.72),
-      );
+  Widget build(BuildContext context) => Image.asset(Brand.logoMark, width: size, height: size, filterQuality: FilterQuality.medium);
 }
 
 /// A simple screen header: big title, optional subtitle and trailing action.

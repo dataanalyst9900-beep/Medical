@@ -1,5 +1,5 @@
 name: clinic_billing
-description: "A calm, simple billing app for clinic accountants."
+description: "Billing app for Al-Shamaim Gynaemed Centre."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -43,10 +43,9 @@ dependencies:
   printing: ^5.15.1
   path_provider: ^2.1.6
   intl: ^0.20.3
-  url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
+  crypto: ^3.0.8
   http: ^1.7.0
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -68,6 +67,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/images/
 
   fonts:
     - family: Figtree

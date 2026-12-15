@@ -1,3 +1,5 @@
+import '../brand.dart';
+
 class ClinicSettings {
   ClinicSettings({
     this.clinicName = '',
@@ -19,7 +21,7 @@ class ClinicSettings {
   DateTime? lastBackupAt;
   bool backupReminder;
 
-  String get displayName => clinicName.trim().isEmpty ? 'My Clinic' : clinicName.trim();
+  String get displayName => clinicName.trim().isEmpty ? Brand.appName : clinicName.trim();
 
   Map<String, dynamic> toJson() => {
         'clinicName': clinicName,

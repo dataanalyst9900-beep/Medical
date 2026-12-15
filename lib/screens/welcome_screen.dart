@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../brand.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/medicine_bits.dart';
@@ -15,7 +16,7 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  final _name = TextEditingController();
+  final _name = TextEditingController(text: Brand.appName);
   int _step = 0;
 
   @override
@@ -67,8 +68,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             constraints: BoxConstraints(minHeight: box.maxHeight - 40),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const SizedBox(height: 24),
-              const Center(child: ClinicMark(size: 76)),
-              const SizedBox(height: 26),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(32), boxShadow: softShadow),
+                  child: Image.asset(Brand.logoFull, width: 150, height: 150, filterQuality: FilterQuality.medium),
+                ),
+              ),
+              const SizedBox(height: 18),
               Text('Welcome', style: AppText.hero.copyWith(fontSize: 34), textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text('Make clinic bills in seconds.\nNo account needed.',
@@ -77,7 +84,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               LabeledField(
                 label: "What is your clinic's name?",
                 controller: _name,
-                hint: 'e.g. City Care Clinic',
+                hint: Brand.appName,
                 helper: 'It is printed at the top of every bill. You can skip this.',
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.done,

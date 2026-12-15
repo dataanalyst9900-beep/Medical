@@ -1,6 +1,6 @@
-# Clinic Billing
+# Al-Shamaim Gynaemed Centre: Billing
 
-A calm, simple Android app for clinic accountants to make medicine bills in seconds.
+A calm, simple Android app for the clinic's accountants to make medicine bills in seconds.
 Built with Flutter. No account, no sign-up: open the app and bill.
 
 | New bill | Choose quantity | Bill saved | Overview |
@@ -29,7 +29,7 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
 - **Settings**: clinic name, phone and address printed on bills, money sign, update check.
 - **Backup & Restore** to one file the clinic can keep in Google Drive, WhatsApp or email,
   including payment screenshots, with a weekly reminder.
-- **Update notifications** from a small JSON feed (see below).
+- **Automatic updates** in the background, like Chrome (see below).
 - Safety: the bill in progress is saved as you go, destructive actions ask first, and removing or
   clearing anything offers **Undo**.
 
@@ -55,15 +55,21 @@ flutter build apk --release      # APK in build/app/outputs/flutter-apk/
 
 Requires Flutter 3.50+ (uses `package:material_ui`).
 
-### Update notifications
+### Releases and automatic updates
 
-Host a file like this and build with `--dart-define=UPDATE_FEED_URL=https://…/version.json`:
+Every push to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which tests the app,
+builds a signed APK and publishes it as a GitHub Release (`build-N`, version `1.0.N`) with the APK and a
+`latest.json`. Download the APK for a first install from the
+[latest release](https://github.com/dataanalyst9900-beep/Medical/releases/latest/download/Al-Shamaim.apk).
 
-```json
-{ "version": "1.1.0", "notes": "Faster medicine search.", "url": "https://…/clinic-billing.apk" }
-```
+The app then keeps itself up to date ([`lib/services/update_service.dart`](lib/services/update_service.dart)):
+every 3 hours it reads `latest.json`, downloads a newer APK quietly, checks its SHA-256, and installs it the
+next time the app goes to the background. On Android 12+ this needs no tap after the first update; the very
+first time Android asks once to allow installs from the app and to confirm. On Android 11 and older, Android
+always shows a one-tap confirmation.
 
-When the version is newer than the installed app, a gentle "A new version is ready" card appears.
+The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`
+(key alias `alshamaim`). Keep a safe copy of the key: updates signed with a different key are refused by phones.
 
 ## Tests and design review
 

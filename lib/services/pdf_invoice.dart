@@ -1,9 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../brand.dart';
 import '../models/bill.dart';
 import '../models/settings.dart';
 import '../util/format.dart';
@@ -13,6 +15,7 @@ class PdfInvoice {
   static Future<Uint8List> build(Bill bill, ClinicSettings s, {PdfPageFormat format = PdfPageFormat.roll80}) async {
     final c = s.currency;
     final doc = pw.Document(title: 'Bill ${bill.number}');
+    final logo = pw.MemoryImage((await rootBundle.load(Brand.logoFull)).buffer.asUint8List());
     final teal = PdfColor.fromInt(0xFF0B7A6D);
     final grey = PdfColor.fromInt(0xFF596663);
     pw.Widget row(String a, String b, {bool bold = false, PdfColor? color}) => pw.Padding(
@@ -25,7 +28,10 @@ class PdfInvoice {
     doc.addPage(pw.Page(
       pageFormat: format.copyWith(marginLeft: 14, marginRight: 14, marginTop: 16, marginBottom: 16),
       build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Center(child: pw.Image(logo, width: 64, height: 64)),
+        pw.SizedBox(height: 4),
         pw.Text(s.displayName, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 15, fontWeight: pw.FontWeight.bold, color: teal)),
+        pw.Text(Brand.tagline, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, color: grey)),
         if (s.address.trim().isNotEmpty) pw.Text(s.address, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, color: grey)),
         if (s.phone.trim().isNotEmpty) pw.Text(s.phone, textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: 8, color: grey)),
         pw.SizedBox(height: 8),

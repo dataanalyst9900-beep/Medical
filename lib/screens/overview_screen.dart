@@ -54,7 +54,7 @@ class OverviewScreen extends StatelessWidget {
       ),
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.page, 4, AppSpace.page, 24), children: [
-          if (store.update != null && !store.updateDismissed) ...[
+          if (store.update?.needsPerson == true && !store.updateDismissed) ...[
             UpdateCard(info: store.update!, onLater: store.dismissUpdate),
             const SizedBox(height: 14),
           ],

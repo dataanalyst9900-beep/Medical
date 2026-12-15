@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/app_store.dart';
-import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
@@ -46,7 +45,7 @@ class SettingsScreen extends StatelessWidget {
           ScreenHeader(title: 'Settings', leading: const BackCircleButton()),
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 30), children: [
-              if (store.update != null) ...[UpdateCard(info: store.update!), const SizedBox(height: 20)],
+              if (store.update?.needsPerson == true) ...[UpdateCard(info: store.update!), const SizedBox(height: 20)],
               SectionLabel('CLINIC DETAILS · SHOWN ON BILLS'),
               _Group(children: [
                 _Row(
@@ -54,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
                   title: 'Clinic name',
                   value: s.clinicName.isEmpty ? 'Add name' : s.clinicName,
                   onTap: () => _editText(context,
-                      title: 'Clinic name', label: 'Clinic name', value: s.clinicName, hint: 'e.g. City Care Clinic',
+                      title: 'Clinic name', label: 'Clinic name', value: s.clinicName, hint: 'Al-Shamaim Gynaemed Centre',
                       onSave: (v) => store.updateSettings((x) => x.clinicName = v)),
                 ),
                 _Row(
@@ -115,12 +114,16 @@ class SettingsScreen extends StatelessWidget {
                   future: PackageInfo.fromPlatform(),
                   builder: (_, snap) => _Row(
                     icon: Icons.system_update_rounded,
-                    title: 'Check for updates',
-                    value: snap.hasData ? 'Version ${snap.data!.version}' : '',
+                    title: 'Updates',
+                    value: store.update != null
+                        ? 'Installing ${store.update!.version}'
+                        : snap.hasData
+                            ? 'Automatic · ${snap.data!.version}'
+                            : 'Automatic',
                     onTap: () async {
-                      await UpdateService.check(store);
+                      final found = await store.checkForUpdate?.call() ?? false;
                       if (!context.mounted) return;
-                      if (store.update == null) showToast(context, 'You have the latest version');
+                      showToast(context, found ? 'Update downloaded. It installs when you leave the app.' : 'You have the latest version');
                     },
                   ),
                 ),

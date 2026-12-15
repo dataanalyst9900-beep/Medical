@@ -28,8 +28,12 @@ class AppStore extends ChangeNotifier {
   DraftBill draft = DraftBill();
   Map<String, int> lastQuantity = {};
 
-  /// Set by the update checker when a newer version is published.
+  /// Set by the updater when a newer version has been downloaded.
   UpdateInfo? update;
+
+  /// Lets screens ask the updater to install or check now.
+  Future<void> Function()? installUpdate;
+  Future<bool> Function()? checkForUpdate;
   bool updateDismissed = false;
 
   String get currency => settings.currency;
@@ -310,11 +314,23 @@ class AppStore extends ChangeNotifier {
   }
 }
 
+/// A downloaded update. It installs by itself; the two flags are only set when
+/// Android needs the person once (first update, or older Android versions).
 class UpdateInfo {
-  const UpdateInfo({required this.version, required this.notes, required this.url});
+  const UpdateInfo({required this.version, this.notes = '', this.needsPermission = false, this.needsTap = false});
   final String version;
   final String notes;
-  final String url;
+  final bool needsPermission;
+  final bool needsTap;
+
+  bool get needsPerson => needsPermission || needsTap;
+
+  UpdateInfo copyWith({bool? needsPermission, bool? needsTap}) => UpdateInfo(
+        version: version,
+        notes: notes,
+        needsPermission: needsPermission ?? this.needsPermission,
+        needsTap: needsTap ?? this.needsTap,
+      );
 }
 
 /// Gives every screen access to the store and rebuilds it on changes.
