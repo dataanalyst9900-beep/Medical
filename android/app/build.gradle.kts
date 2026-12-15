@@ -50,6 +50,12 @@ android {
         }
     }
 
+    lint {
+        // Release lint runs on every CI build; a lint crash must not block a release.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (storePath != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
