@@ -1,4 +1,5 @@
 # Shared storage for every phone running the Al-Shamaim billing app:
+# Deployed by .github/workflows/cloudflare.yml on every change in this folder.
 # bills in a D1 database and payment screenshots in R2.
 name = "alshamaim-cloud"
 main = "src/index.js"
