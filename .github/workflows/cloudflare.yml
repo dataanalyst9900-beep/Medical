@@ -63,10 +63,10 @@ jobs:
 
       - name: Photo storage
         run: |
-          if wrangler r2 bucket list 2>/dev/null | grep -q 'alshamaim-payment-screenshots'; then
+          if wrangler r2 bucket list 2>/dev/null | grep -q 'medicalbilling'; then
             echo "Bucket exists"
           else
-            wrangler r2 bucket create alshamaim-payment-screenshots
+            wrangler r2 bucket create medicalbilling
           fi
 
       - name: Bills database

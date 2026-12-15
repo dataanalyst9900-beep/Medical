@@ -8,7 +8,7 @@ workers_dev = true
 
 [[r2_buckets]]
 binding = "PHOTOS"
-bucket_name = "alshamaim-payment-screenshots"
+bucket_name = "medicalbilling"
 
 [[d1_databases]]
 binding = "DB"

@@ -78,7 +78,7 @@ The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROI
 ### Shared bills and photos (Cloudflare)
 
 Every phone with the app can share the same bills and payment screenshots. Bills live in a Cloudflare D1
-database (`alshamaim-bills`) and screenshots in R2 (`alshamaim-payment-screenshots`), behind one small Worker
+database (`alshamaim-bills`) and screenshots in R2 (`medicalbilling`), behind one small Worker
 ([`cloudflare/clinic-cloud`](cloudflare/clinic-cloud)). Each phone is connected once under
 **Settings > Clinic sync** by pasting the clinic code; the code is not inside the public app download.
 
