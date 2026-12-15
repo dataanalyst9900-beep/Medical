@@ -12,4 +12,4 @@ bucket_name = "alshamaim-payment-screenshots"
 [[d1_databases]]
 binding = "DB"
 database_name = "alshamaim-bills"
-database_id = "4d6b7216-22c2-49a8-a6d6-473fb38d612e"
+database_id = "SET_BY_DEPLOY"  # filled in by .github/workflows/cloudflare.yml

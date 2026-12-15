@@ -70,8 +70,14 @@ jobs:
           # Without the Cloudflare secrets the app still works, keeping everything on each phone.
           URL=""
           if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
-            SUB=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" \
-              "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/subdomain" | jq -r '.result.subdomain // empty') || true
+            API="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/subdomain"
+            SUB=$(curl -fsS -H "Authorization: Bearer $CF_TOKEN" "$API" | jq -r '.result.subdomain // empty') || true
+            if [ -z "$SUB" ]; then
+              # Same name the storage deploy registers, so the order of the two runs doesn't matter.
+              WANT="alshamaim-${CF_ACCOUNT:0:8}"
+              curl -fsS -X PUT -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
+                --data "{\"subdomain\":\"$WANT\"}" "$API" >/dev/null && SUB="$WANT" || true
+            fi
             [ -n "$SUB" ] && URL="https://alshamaim-cloud.$SUB.workers.dev"
           fi
           if [ -z "$URL" ]; then echo "::warning::Clinic storage is not set up; bills and photos stay on each phone."; fi

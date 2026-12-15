@@ -1,8 +1,10 @@
 # Deploys the shared clinic storage (cloudflare/clinic-cloud) to Cloudflare:
 # bills in D1 and payment screenshots in R2, shared by every phone.
+# It creates the database, the photo bucket and the workers.dev address the
+# first time, so a brand-new Cloudflare account works.
 #
 # Needs repository secrets:
-#   CLOUDFLARE_API_TOKEN   token with "Workers Scripts: Edit", "Workers R2 Storage: Edit" and "D1: Edit"
+#   CLOUDFLARE_API_TOKEN   "Edit Cloudflare Workers" template plus D1: Edit and Workers R2 Storage: Edit
 #   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
 #   CLINIC_CODE            the code typed into each phone once (Settings > Clinic sync)
 
@@ -17,24 +19,74 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLINIC_CODE: ${{ secrets.CLINIC_CODE }}
+    defaults:
+      run:
+        working-directory: cloudflare/clinic-cloud
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
       - name: Check secrets
-        env:
-          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          A: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          C: ${{ secrets.CLINIC_CODE }}
         run: |
-          if [ -z "$T" ] || [ -z "$A" ] || [ -z "$C" ]; then
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$CLINIC_CODE" ]; then
             echo "::error::Add the CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLINIC_CODE secrets first."
             exit 1
           fi
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: cloudflare/clinic-cloud
-          secrets: |
-            CLINIC_CODE
-        env:
-          CLINIC_CODE: ${{ secrets.CLINIC_CODE }}
+          npm i -g wrangler@4 >/dev/null
+
+      - name: Workers address
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$SUB" ]; then
+            WANT="alshamaim-${CLOUDFLARE_ACCOUNT_ID:0:8}"
+            echo "Registering $WANT.workers.dev"
+            curl -fsS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"subdomain\":\"$WANT\"}" "$API" | jq -c '.success, .errors'
+            SUB="$WANT"
+          fi
+          echo "Address: https://alshamaim-cloud.$SUB.workers.dev"
+
+      - name: Photo storage
+        run: |
+          if wrangler r2 bucket list 2>/dev/null | grep -q 'alshamaim-payment-screenshots'; then
+            echo "Bucket exists"
+          else
+            wrangler r2 bucket create alshamaim-payment-screenshots
+          fi
+
+      - name: Bills database
+        run: |
+          ID=$(wrangler d1 list --json | jq -r '.[] | select(.name=="alshamaim-bills") | .uuid' | head -1)
+          if [ -z "$ID" ]; then
+            wrangler d1 create alshamaim-bills --location apac
+            ID=$(wrangler d1 list --json | jq -r '.[] | select(.name=="alshamaim-bills") | .uuid' | head -1)
+          fi
+          [ -n "$ID" ] || { echo "::error::Could not create the bills database"; exit 1; }
+          sed -i "s/SET_BY_DEPLOY/$ID/" wrangler.toml
+          grep database_id wrangler.toml
+
+      - name: Deploy
+        run: |
+          wrangler deploy
+          printf '%s' "$CLINIC_CODE" | wrangler secret put CLINIC_CODE
+
+      - name: Check it answers
+        run: |
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain')
+          URL="https://alshamaim-cloud.$SUB.workers.dev/api/ping"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $CLINIC_CODE" "$URL" || true)
+            echo "ping: $CODE"
+            [ "$CODE" = "200" ] && exit 0
+            sleep 10
+          done
+          echo "::error::The clinic storage did not answer at $URL"
+          exit 1
