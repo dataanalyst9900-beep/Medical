@@ -6,7 +6,6 @@ library;
 
 import 'package:clinic_billing/data/app_store.dart';
 import 'package:clinic_billing/data/cloud_config.dart';
-import 'package:clinic_billing/models/bill.dart';
 import 'package:clinic_billing/services/cloud_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
