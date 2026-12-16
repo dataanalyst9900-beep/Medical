@@ -52,7 +52,11 @@ class CloudPhotos {
       final file = File(path);
       if (!await file.exists()) return;
       final ext = path.contains('.') ? path.split('.').last.toLowerCase() : 'jpg';
-      final type = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
+      final type = ext == 'png'
+          ? 'image/png'
+          : ext == 'webp'
+          ? 'image/webp'
+          : 'image/jpeg';
       final key = 'bill-${bill.number}-${bill.id}-${DateTime.now().millisecondsSinceEpoch}.$ext';
       final res = await http
           .put(Uri.parse(urlFor(key)), headers: {...authHeaders, 'Content-Type': type}, body: await file.readAsBytes())

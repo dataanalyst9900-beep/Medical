@@ -24,24 +24,24 @@ class ClinicSettings {
   String get displayName => clinicName.trim().isEmpty ? Brand.appName : clinicName.trim();
 
   Map<String, dynamic> toJson() => {
-        'clinicName': clinicName,
-        'phone': phone,
-        'address': address,
-        'currency': currency,
-        'nextBillNumber': nextBillNumber,
-        'onboarded': onboarded,
-        'lastBackupAt': lastBackupAt?.toIso8601String(),
-        'backupReminder': backupReminder,
-      };
+    'clinicName': clinicName,
+    'phone': phone,
+    'address': address,
+    'currency': currency,
+    'nextBillNumber': nextBillNumber,
+    'onboarded': onboarded,
+    'lastBackupAt': lastBackupAt?.toIso8601String(),
+    'backupReminder': backupReminder,
+  };
 
   factory ClinicSettings.fromJson(Map<String, dynamic> j) => ClinicSettings(
-        clinicName: (j['clinicName'] as String?) ?? '',
-        phone: (j['phone'] as String?) ?? '',
-        address: (j['address'] as String?) ?? '',
-        currency: (j['currency'] as String?) ?? 'Rs',
-        nextBillNumber: ((j['nextBillNumber'] as num?) ?? 1001).toInt(),
-        onboarded: (j['onboarded'] as bool?) ?? false,
-        lastBackupAt: j['lastBackupAt'] == null ? null : DateTime.tryParse(j['lastBackupAt'] as String),
-        backupReminder: (j['backupReminder'] as bool?) ?? true,
-      );
+    clinicName: (j['clinicName'] as String?) ?? '',
+    phone: (j['phone'] as String?) ?? '',
+    address: (j['address'] as String?) ?? '',
+    currency: (j['currency'] as String?) ?? 'Rs',
+    nextBillNumber: ((j['nextBillNumber'] as num?) ?? 1001).toInt(),
+    onboarded: (j['onboarded'] as bool?) ?? false,
+    lastBackupAt: j['lastBackupAt'] == null ? null : DateTime.tryParse(j['lastBackupAt'] as String),
+    backupReminder: (j['backupReminder'] as bool?) ?? true,
+  );
 }

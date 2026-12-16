@@ -55,29 +55,36 @@ class PdfInvoice {
     final discount = subtotal - bill.total; // never more than the subtotal
 
     // ---------- building blocks ----------
-    pw.Widget label(String t) => pw.Text(t.toUpperCase(), style: st(7.5, font: bold, color: _muted, spacing: 0.9));
+    pw.Widget label(String t) => pw.Text(
+      t.toUpperCase(),
+      style: st(7.5, font: bold, color: _muted, spacing: 0.9),
+    );
 
     pw.Widget kv(String k, String v, {bool strong = false}) => pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 2.2),
-          child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.SizedBox(width: 74, child: pw.Text(k, style: st(9, color: _muted))),
-            pw.Expanded(child: pw.Text(v, style: st(9.5, font: strong ? bold : medium))),
-          ]),
-        );
+      padding: const pw.EdgeInsets.symmetric(vertical: 2.2),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: 74,
+            child: pw.Text(k, style: st(9, color: _muted)),
+          ),
+          pw.Expanded(
+            child: pw.Text(v, style: st(9.5, font: strong ? bold : medium)),
+          ),
+        ],
+      ),
+    );
 
     pw.Widget panel(String title, List<pw.Widget> children) => pw.Container(
-          padding: const pw.EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: pw.BoxDecoration(
-            color: PdfColors.white,
-            border: pw.Border.all(color: _line, width: 0.8),
-            borderRadius: pw.BorderRadius.circular(6),
-          ),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            label(title),
-            pw.SizedBox(height: 6),
-            ...children,
-          ]),
-        );
+      padding: const pw.EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: pw.BoxDecoration(
+        color: PdfColors.white,
+        border: pw.Border.all(color: _line, width: 0.8),
+        borderRadius: pw.BorderRadius.circular(6),
+      ),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [label(title), pw.SizedBox(height: 6), ...children]),
+    );
 
     // ---------- item rows ----------
     final rows = <List<String>>[];
@@ -85,17 +92,14 @@ class PdfInvoice {
     for (final l in bill.lines) {
       n++;
       final type = l.isCustom || l.unit == 'service' || l.unit.isEmpty ? 'Service' : 'Medicine';
-      rows.add([
-        '$n',
-        l.name,
-        type,
-        l.showsUnitPrice ? l.quantityLabel : '${l.quantity}',
-        money(l.unitPrice, c),
-        money(l.amount, c),
-      ]);
+      rows.add(['$n', l.name, type, l.showsUnitPrice ? l.quantityLabel : '${l.quantity}', money(l.unitPrice, c), money(l.amount, c)]);
     }
-    if (bill.doctorFee > 0) rows.add(['${++n}', 'Consultation (doctor\'s fee)', 'Service', '1', money(bill.doctorFee, c), money(bill.doctorFee, c)]);
-    if (bill.otherCharges > 0) rows.add(['${++n}', 'Other charges', 'Service', '1', money(bill.otherCharges, c), money(bill.otherCharges, c)]);
+    if (bill.doctorFee > 0) {
+      rows.add(['${++n}', 'Consultation (doctor\'s fee)', 'Service', '1', money(bill.doctorFee, c), money(bill.doctorFee, c)]);
+    }
+    if (bill.otherCharges > 0) {
+      rows.add(['${++n}', 'Other charges', 'Service', '1', money(bill.otherCharges, c), money(bill.otherCharges, c)]);
+    }
 
     const widths = {
       0: pw.FixedColumnWidth(26),
@@ -105,26 +109,39 @@ class PdfInvoice {
       4: pw.FixedColumnWidth(68),
       5: pw.FixedColumnWidth(76),
     };
-    const align = [pw.Alignment.center, pw.Alignment.centerLeft, pw.Alignment.centerLeft, pw.Alignment.centerRight, pw.Alignment.centerRight, pw.Alignment.centerRight];
+    const align = [
+      pw.Alignment.center,
+      pw.Alignment.centerLeft,
+      pw.Alignment.centerLeft,
+      pw.Alignment.centerRight,
+      pw.Alignment.centerRight,
+      pw.Alignment.centerRight,
+    ];
     const headers = ['#', 'Description', 'Type', 'Qty', 'Unit price', 'Amount'];
 
     pw.Widget cell(String t, int i, {required bool header}) => pw.Container(
-          alignment: align[i],
-          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          child: pw.Text(
-            t,
-            style: header
-                ? st(8, font: bold, color: PdfColors.white, spacing: 0.4)
-                : st(9.2, font: i == 1 || i == 5 ? semi : regular, color: i == 0 || i == 2 ? _muted : _ink),
-          ),
-        );
+      alignment: align[i],
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      child: pw.Text(
+        t,
+        style: header
+            ? st(8, font: bold, color: PdfColors.white, spacing: 0.4)
+            : st(9.2, font: i == 1 || i == 5 ? semi : regular, color: i == 0 || i == 2 ? _muted : _ink),
+      ),
+    );
 
     final table = pw.Table(
       columnWidths: widths,
-      border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _line, width: 0.6), bottom: pw.BorderSide(color: _line, width: 0.8)),
+      border: const pw.TableBorder(
+        horizontalInside: pw.BorderSide(color: _line, width: 0.6),
+        bottom: pw.BorderSide(color: _line, width: 0.8),
+      ),
       children: [
         pw.TableRow(
-          decoration: const pw.BoxDecoration(color: _teal, borderRadius: pw.BorderRadius.vertical(top: pw.Radius.circular(5))),
+          decoration: const pw.BoxDecoration(
+            color: _teal,
+            borderRadius: pw.BorderRadius.vertical(top: pw.Radius.circular(5)),
+          ),
           repeat: true,
           children: [for (var i = 0; i < headers.length; i++) cell(headers[i], i, header: true)],
         ),
@@ -137,149 +154,224 @@ class PdfInvoice {
     );
 
     pw.Widget totalRow(String k, String v, {bool grand = false}) => pw.Container(
-          padding: pw.EdgeInsets.symmetric(horizontal: 12, vertical: grand ? 9 : 4.5),
-          decoration: grand ? const pw.BoxDecoration(color: _teal, borderRadius: pw.BorderRadius.all(pw.Radius.circular(5))) : null,
-          child: pw.Row(children: [
-            pw.Expanded(child: pw.Text(k, style: grand ? st(10.5, font: bold, color: PdfColors.white) : st(9.5, color: _muted))),
-            pw.Text(v, style: grand ? st(13, font: heavy, color: PdfColors.white) : st(9.5, font: semi)),
-          ]),
-        );
-
-    final totals = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Expanded(
-        child: pw.Container(
-          margin: const pw.EdgeInsets.only(right: 18),
-          padding: const pw.EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: pw.BoxDecoration(color: _tealSoft, borderRadius: pw.BorderRadius.circular(6)),
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            label('Amount in words'),
-            pw.SizedBox(height: 4),
-            pw.Text(amountInWords(bill.total), style: st(9.5, font: semi, color: _tealDark)),
-          ]),
-        ),
+      padding: pw.EdgeInsets.symmetric(horizontal: 12, vertical: grand ? 9 : 4.5),
+      decoration: grand ? const pw.BoxDecoration(color: _teal, borderRadius: pw.BorderRadius.all(pw.Radius.circular(5))) : null,
+      child: pw.Row(
+        children: [
+          pw.Expanded(
+            child: pw.Text(
+              k,
+              style: grand ? st(10.5, font: bold, color: PdfColors.white) : st(9.5, color: _muted),
+            ),
+          ),
+          pw.Text(
+            v,
+            style: grand ? st(13, font: heavy, color: PdfColors.white) : st(9.5, font: semi),
+          ),
+        ],
       ),
-      pw.SizedBox(
-        width: 220,
-        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
-          totalRow('Medicines', money(bill.medicinesTotal, c)),
-          if (bill.doctorFee + bill.otherCharges > 0) totalRow('Services & fees', money(bill.doctorFee + bill.otherCharges, c)),
-          totalRow('Subtotal', money(subtotal, c)),
-          if (discount > 0) totalRow('Discount', '- ${money(discount, c)}'),
-          pw.SizedBox(height: 6),
-          totalRow('Total amount', money(bill.total, c), grand: true),
-        ]),
-      ),
-    ]);
+    );
 
-    final contact = [
-      if (s.address.trim().isNotEmpty) s.address.trim(),
-      if (s.phone.trim().isNotEmpty) 'Phone: ${s.phone.trim()}',
-    ];
-
-    final header = pw.Column(children: [
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.center, children: [
-        pw.Image(logo, width: 62, height: 62),
-        pw.SizedBox(width: 14),
+    final totals = pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
         pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(s.displayName, style: st(17, font: heavy, color: _tealDark)),
-            pw.Text(Brand.tagline, style: st(7.5, font: semi, color: _teal, spacing: 1.1)),
-            pw.SizedBox(height: 4),
-            for (final line in contact) pw.Text(line, style: st(8.5, color: _muted)),
+          child: pw.Container(
+            margin: const pw.EdgeInsets.only(right: 18),
+            padding: const pw.EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: pw.BoxDecoration(color: _tealSoft, borderRadius: pw.BorderRadius.circular(6)),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                label('Amount in words'),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  amountInWords(bill.total),
+                  style: st(9.5, font: semi, color: _tealDark),
+                ),
+              ],
+            ),
+          ),
+        ),
+        pw.SizedBox(
+          width: 220,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              totalRow('Medicines', money(bill.medicinesTotal, c)),
+              if (bill.doctorFee + bill.otherCharges > 0) totalRow('Services & fees', money(bill.doctorFee + bill.otherCharges, c)),
+              totalRow('Subtotal', money(subtotal, c)),
+              if (discount > 0) totalRow('Discount', '- ${money(discount, c)}'),
+              pw.SizedBox(height: 6),
+              totalRow('Total amount', money(bill.total, c), grand: true),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final contact = [if (s.address.trim().isNotEmpty) s.address.trim(), if (s.phone.trim().isNotEmpty) 'Phone: ${s.phone.trim()}'];
+
+    final header = pw.Column(
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.center,
+          children: [
+            pw.Image(logo, width: 62, height: 62),
+            pw.SizedBox(width: 14),
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    s.displayName,
+                    style: st(17, font: heavy, color: _tealDark),
+                  ),
+                  pw.Text(
+                    Brand.tagline,
+                    style: st(7.5, font: semi, color: _teal, spacing: 1.1),
+                  ),
+                  pw.SizedBox(height: 4),
+                  for (final line in contact) pw.Text(line, style: st(8.5, color: _muted)),
+                ],
+              ),
+            ),
+            pw.SizedBox(width: 12),
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(
+                  'INVOICE',
+                  style: st(24, font: heavy, color: _ink, spacing: 2),
+                ),
+                pw.Text('Medical bill', style: st(9, color: _muted)),
+                pw.SizedBox(height: 6),
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: pw.BoxDecoration(color: _tealSoft, borderRadius: pw.BorderRadius.circular(4)),
+                  child: pw.Text(
+                    invoiceNo(bill),
+                    style: st(9.5, font: bold, color: _tealDark),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        pw.SizedBox(height: 14),
+        pw.Container(height: 2.2, color: _teal),
+        pw.Container(height: 0.6, margin: const pw.EdgeInsets.only(top: 1.6), color: _line),
+      ],
+    );
+
+    final details = pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(
+          child: panel('Billed to', [
+            pw.Text(bill.displayPatient, style: st(12, font: bold)),
+            pw.SizedBox(height: 3),
+            if (bill.customerPhone.trim().isNotEmpty) kv('Phone', bill.customerPhone.trim()),
           ]),
         ),
         pw.SizedBox(width: 12),
-        pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Text('INVOICE', style: st(24, font: heavy, color: _ink, spacing: 2)),
-          pw.Text('Medical bill', style: st(9, color: _muted)),
-          pw.SizedBox(height: 6),
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: pw.BoxDecoration(color: _tealSoft, borderRadius: pw.BorderRadius.circular(4)),
-            child: pw.Text(invoiceNo(bill), style: st(9.5, font: bold, color: _tealDark)),
-          ),
-        ]),
-      ]),
-      pw.SizedBox(height: 14),
-      pw.Container(height: 2.2, color: _teal),
-      pw.Container(height: 0.6, margin: const pw.EdgeInsets.only(top: 1.6), color: _line),
-    ]);
-
-    final details = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Expanded(
-        child: panel('Billed to', [
-          pw.Text(bill.displayPatient, style: st(12, font: bold)),
-          pw.SizedBox(height: 3),
-          if (bill.customerPhone.trim().isNotEmpty) kv('Phone', bill.customerPhone.trim()),
-        ]),
-      ),
-      pw.SizedBox(width: 12),
-      pw.Expanded(
-        child: panel('Invoice details', [
-          kv('Invoice no.', invoiceNo(bill), strong: true),
-          kv('Date', date),
-          kv('Time', time),
-          if (bill.editedAt != null) kv('Revised', '${DateFormat('d MMM yyyy').format(bill.editedAt!)}, ${DateFormat('h:mm a').format(bill.editedAt!)}'),
-        ]),
-      ),
-    ]);
-
-    final signature = pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-      pw.Expanded(
-        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          label('Notes'),
-          pw.SizedBox(height: 4),
-          pw.Text('Prices include all items dispensed and services provided at the centre on the date above.',
-              style: st(8.5, color: _muted)),
-        ]),
-      ),
-      pw.SizedBox(width: 30),
-      pw.SizedBox(
-        width: 170,
-        child: pw.Column(children: [
-          pw.SizedBox(height: 34),
-          pw.Container(height: 0.8, color: _ink),
-          pw.SizedBox(height: 4),
-          pw.Text('Authorised signature & stamp', style: st(8.5, font: semi)),
-          pw.Text(s.displayName, style: st(7.5, color: _muted), textAlign: pw.TextAlign.center),
-        ]),
-      ),
-    ]);
-
-    doc.addPage(pw.MultiPage(
-      pageFormat: format.copyWith(marginLeft: 40, marginRight: 40, marginTop: 36, marginBottom: 30),
-      header: (ctx) => ctx.pageNumber == 1
-          ? pw.SizedBox()
-          : pw.Padding(
-              padding: const pw.EdgeInsets.only(bottom: 12),
-              child: pw.Row(children: [
-                pw.Expanded(child: pw.Text(s.displayName, style: st(9, font: bold, color: _tealDark))),
-                pw.Text('${invoiceNo(bill)} · continued', style: st(8.5, color: _muted)),
-              ]),
-            ),
-      footer: (ctx) => pw.Column(children: [
-        pw.Container(height: 0.6, color: _line),
-        pw.SizedBox(height: 6),
-        pw.Row(children: [
-          pw.Expanded(
-            child: pw.Text('This is a computer-generated invoice. Thank you for choosing ${s.displayName}.',
-                style: st(7.5, color: _muted)),
-          ),
-          pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: st(7.5, color: _muted)),
-        ]),
-      ]),
-      build: (ctx) => [
-        header,
-        pw.SizedBox(height: 18),
-        details,
-        pw.SizedBox(height: 20),
-        table,
-        pw.SizedBox(height: 14),
-        totals,
-        pw.SizedBox(height: 40),
-        signature,
+        pw.Expanded(
+          child: panel('Invoice details', [
+            kv('Invoice no.', invoiceNo(bill), strong: true),
+            kv('Date', date),
+            kv('Time', time),
+            if (bill.editedAt != null)
+              kv('Revised', '${DateFormat('d MMM yyyy').format(bill.editedAt!)}, ${DateFormat('h:mm a').format(bill.editedAt!)}'),
+          ]),
+        ),
       ],
-    ));
+    );
+
+    final signature = pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.end,
+      children: [
+        pw.Expanded(
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              label('Notes'),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Prices include all items dispensed and services provided at the centre on the date above.',
+                style: st(8.5, color: _muted),
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(width: 30),
+        pw.SizedBox(
+          width: 170,
+          child: pw.Column(
+            children: [
+              pw.SizedBox(height: 34),
+              pw.Container(height: 0.8, color: _ink),
+              pw.SizedBox(height: 4),
+              pw.Text('Authorised signature & stamp', style: st(8.5, font: semi)),
+              pw.Text(
+                s.displayName,
+                style: st(7.5, color: _muted),
+                textAlign: pw.TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: format.copyWith(marginLeft: 40, marginRight: 40, marginTop: 36, marginBottom: 30),
+        header: (ctx) => ctx.pageNumber == 1
+            ? pw.SizedBox()
+            : pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 12),
+                child: pw.Row(
+                  children: [
+                    pw.Expanded(
+                      child: pw.Text(
+                        s.displayName,
+                        style: st(9, font: bold, color: _tealDark),
+                      ),
+                    ),
+                    pw.Text('${invoiceNo(bill)} · continued', style: st(8.5, color: _muted)),
+                  ],
+                ),
+              ),
+        footer: (ctx) => pw.Column(
+          children: [
+            pw.Container(height: 0.6, color: _line),
+            pw.SizedBox(height: 6),
+            pw.Row(
+              children: [
+                pw.Expanded(
+                  child: pw.Text(
+                    'This is a computer-generated invoice. Thank you for choosing ${s.displayName}.',
+                    style: st(7.5, color: _muted),
+                  ),
+                ),
+                pw.Text('Page ${ctx.pageNumber} of ${ctx.pagesCount}', style: st(7.5, color: _muted)),
+              ],
+            ),
+          ],
+        ),
+        build: (ctx) => [
+          header,
+          pw.SizedBox(height: 18),
+          details,
+          pw.SizedBox(height: 20),
+          table,
+          pw.SizedBox(height: 14),
+          totals,
+          pw.SizedBox(height: 40),
+          signature,
+        ],
+      ),
+    );
     return doc.save();
   }
 

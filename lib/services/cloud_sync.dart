@@ -25,6 +25,10 @@ class CloudSync with WidgetsBindingObserver {
   bool _foreground = true;
 
   void start() {
+    // Phones connect by themselves with the clinic code built into the app.
+    if (CloudConfig.available && CloudConfig.builtInCode.isNotEmpty && store.cloudCode.isEmpty) {
+      store.setCloudCode(CloudConfig.builtInCode);
+    }
     store.syncNow = sync;
     store.connectCloud = connect;
     store.addListener(_onStoreChanged);
@@ -85,8 +89,11 @@ class CloudSync with WidgetsBindingObserver {
             {'id': id, 'deleted': true},
       ];
       final res = await _http
-          .post(_uri('/api/bills'),
-              headers: {...CloudConfig.headers, 'Content-Type': 'application/json'}, body: jsonEncode({'bills': payload}))
+          .post(
+            _uri('/api/bills'),
+            headers: {...CloudConfig.headers, 'Content-Type': 'application/json'},
+            body: jsonEncode({'bills': payload}),
+          )
           .timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) throw http.ClientException('push ${res.statusCode}');
       final body = jsonDecode(res.body) as Map<String, dynamic>;

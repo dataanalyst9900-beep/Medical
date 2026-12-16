@@ -1,10 +1,10 @@
 /// Where the clinic's shared storage lives, and the code that opens it.
 ///
-/// The address is built into the app by the GitHub build. The clinic code is
-/// typed into each phone once (Settings > Clinic sync) and never shipped in the
-/// app download, because the download is public.
+/// Both are built into the app by the GitHub build, so every phone connects by
+/// itself. A phone can still be connected by hand in Settings > Clinic sync.
 class CloudConfig {
   static const baseUrl = String.fromEnvironment('CLOUD_URL');
+  static const builtInCode = String.fromEnvironment('CLINIC_CODE');
 
   /// Set by the store when the phone is connected.
   static String code = '';

@@ -58,7 +58,8 @@ class _MedicineFormState extends State<_MedicineForm> {
     super.dispose();
   }
 
-  bool get _soldWhole => _form == MedicineForm.service || (_form.suggestedQty == 1 && _form != MedicineForm.sachet && _form != MedicineForm.injection);
+  bool get _soldWhole =>
+      _form == MedicineForm.service || (_form.suggestedQty == 1 && _form != MedicineForm.sachet && _form != MedicineForm.injection);
 
   int get _unitsValue {
     final u = int.tryParse(_units.text.trim());
@@ -71,8 +72,8 @@ class _MedicineFormState extends State<_MedicineForm> {
     _nameError = name.isEmpty
         ? 'Please type the medicine name'
         : store.nameTaken(name, exceptId: widget.existing?.id)
-            ? 'This medicine is already in your list'
-            : null;
+        ? 'This medicine is already in your list'
+        : null;
     final price = parseAmount(_price.text);
     _priceError = price == null || price <= 0 ? 'Please enter the price of one pack' : null;
   }
@@ -110,86 +111,113 @@ class _MedicineFormState extends State<_MedicineForm> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(AppSpace.page, 0, AppSpace.page, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(editing ? 'Edit medicine' : 'Add a medicine', style: AppText.title),
-          const SizedBox(height: 4),
-          Text('Enter the pack price once. The app works out the rest.', style: AppText.secondary),
-          const SizedBox(height: 20),
-          LabeledField(
-            label: 'Medicine name',
-            controller: _name,
-            hint: 'e.g. Paracetamol 500 mg',
-            autofocus: !editing && widget.initialName.isEmpty,
-            errorText: _triedSave ? _nameError : null,
-            textInputAction: TextInputAction.next,
-            textCapitalization: TextCapitalization.words,
-            onSubmitted: (_) => _priceFocus.requestFocus(),
-            onChanged: (_) => setState(() {
-              if (_triedSave) _validate(store);
-            }),
-          ),
-          const SizedBox(height: 18),
-          Padding(padding: const EdgeInsets.only(left: 4, bottom: 10), child: Text('What kind is it?', style: AppText.label.copyWith(color: AppColors.ink))),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final f in MedicineForm.values)
-              ChoicePill(label: f.label, selected: _form == f, onTap: () => setState(() => _form = f)),
-          ]),
-          const SizedBox(height: 18),
-          LabeledField(
-            label: _form == MedicineForm.service ? 'Price of the service' : _soldWhole ? 'Price of one $unitWord' : 'Price of one ${_form.packWord}',
-            controller: _price,
-            focusNode: _priceFocus,
-            hint: '0',
-            prefixText: currency,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: moneyInput,
-            errorText: _triedSave ? _priceError : null,
-            textInputAction: _soldWhole ? TextInputAction.done : TextInputAction.next,
-            onSubmitted: (_) => _soldWhole ? _save() : _unitsFocus.requestFocus(),
-            onChanged: (_) => setState(() {
-              if (_triedSave) _validate(store);
-            }),
-          ),
-          if (!_soldWhole) ...[
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(editing ? 'Edit medicine' : 'Add a medicine', style: AppText.title),
+            const SizedBox(height: 4),
+            Text('Enter the pack price once. The app works out the rest.', style: AppText.secondary),
+            const SizedBox(height: 20),
+            LabeledField(
+              label: 'Medicine name',
+              controller: _name,
+              hint: 'e.g. Paracetamol 500 mg',
+              autofocus: !editing && widget.initialName.isEmpty,
+              errorText: _triedSave ? _nameError : null,
+              textInputAction: TextInputAction.next,
+              textCapitalization: TextCapitalization.words,
+              onSubmitted: (_) => _priceFocus.requestFocus(),
+              onChanged: (_) => setState(() {
+                if (_triedSave) _validate(store);
+              }),
+            ),
+            const SizedBox(height: 18),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 10),
+              child: Text('What kind is it?', style: AppText.label.copyWith(color: AppColors.ink)),
+            ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in MedicineForm.values)
+                  ChoicePill(label: f.label, selected: _form == f, onTap: () => setState(() => _form = f)),
+              ],
+            ),
             const SizedBox(height: 18),
             LabeledField(
-              label: 'How many ${unitWord}s in one ${_form.packWord}?',
-              controller: _units,
-              focusNode: _unitsFocus,
-              hint: 'e.g. ${_form == MedicineForm.sachet ? 20 : 10}',
-              keyboardType: TextInputType.number,
-              inputFormatters: wholeNumberInput,
-              helper: 'Leave empty if you sell the whole ${_form.packWord}.',
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _save(),
-              onChanged: (_) => setState(() {}),
+              label: _form == MedicineForm.service
+                  ? 'Price of the service'
+                  : _soldWhole
+                  ? 'Price of one $unitWord'
+                  : 'Price of one ${_form.packWord}',
+              controller: _price,
+              focusNode: _priceFocus,
+              hint: '0',
+              prefixText: currency,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: moneyInput,
+              errorText: _triedSave ? _priceError : null,
+              textInputAction: _soldWhole ? TextInputAction.done : TextInputAction.next,
+              onSubmitted: (_) => _soldWhole ? _save() : _unitsFocus.requestFocus(),
+              onChanged: (_) => setState(() {
+                if (_triedSave) _validate(store);
+              }),
             ),
-          ],
-          const SizedBox(height: 18),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: AppCard(
-              key: ValueKey(each == null),
-              color: AppColors.tealSofter,
-              borderColor: AppColors.tealSoft,
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                const IconBubble(Icons.calculate_rounded, size: 42, background: Colors.white),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: each == null
-                      ? Text('Enter the price and we will show what each $unitWord costs on a bill.', style: AppText.secondary.copyWith(color: AppColors.tealDark))
-                      : Text.rich(TextSpan(style: AppText.body.copyWith(color: AppColors.tealDark), children: [
-                          TextSpan(text: 'Each $unitWord will be billed at '),
-                          TextSpan(text: money(each, currency), style: const TextStyle(fontWeight: FontWeight.w800)),
-                        ])),
+            if (!_soldWhole) ...[
+              const SizedBox(height: 18),
+              LabeledField(
+                label: 'How many ${unitWord}s in one ${_form.packWord}?',
+                controller: _units,
+                focusNode: _unitsFocus,
+                hint: 'e.g. ${_form == MedicineForm.sachet ? 20 : 10}',
+                keyboardType: TextInputType.number,
+                inputFormatters: wholeNumberInput,
+                helper: 'Leave empty if you sell the whole ${_form.packWord}.',
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _save(),
+                onChanged: (_) => setState(() {}),
+              ),
+            ],
+            const SizedBox(height: 18),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: AppCard(
+                key: ValueKey(each == null),
+                color: AppColors.tealSofter,
+                borderColor: AppColors.tealSoft,
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const IconBubble(Icons.calculate_rounded, size: 42, background: Colors.white),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: each == null
+                          ? Text(
+                              'Enter the price and we will show what each $unitWord costs on a bill.',
+                              style: AppText.secondary.copyWith(color: AppColors.tealDark),
+                            )
+                          : Text.rich(
+                              TextSpan(
+                                style: AppText.body.copyWith(color: AppColors.tealDark),
+                                children: [
+                                  TextSpan(text: 'Each $unitWord will be billed at '),
+                                  TextSpan(
+                                    text: money(each, currency),
+                                    style: const TextStyle(fontWeight: FontWeight.w800),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ],
                 ),
-              ]),
+              ),
             ),
-          ),
-          const SizedBox(height: 22),
-          PrimaryButton(label: editing ? 'Save changes' : 'Save medicine', icon: Icons.check_rounded, onPressed: _save),
-        ]),
+            const SizedBox(height: 22),
+            PrimaryButton(label: editing ? 'Save changes' : 'Save medicine', icon: Icons.check_rounded, onPressed: _save),
+          ],
+        ),
       ),
     );
   }

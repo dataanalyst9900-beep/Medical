@@ -137,6 +137,11 @@ void main() {
     expect(find.text('Medicine added'), findsOneWidget);
     expect(store.draft.lines.single.quantity, 20);
 
+    // A quick second tap right after "Add to bill" must not make the bill.
+    await tester.tap(find.text('Generate Bill'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(store.bills, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1300));
     await tester.tap(find.text('Generate Bill'));
     await tester.pumpAndSettle();
     expect(find.text('Bill saved successfully'), findsOneWidget);

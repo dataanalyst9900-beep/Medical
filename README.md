@@ -80,7 +80,7 @@ The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROI
 Every phone with the app can share the same bills and payment screenshots. Bills live in a Cloudflare D1
 database (`alshamaim-bills`) and screenshots in R2 (`medicalbilling`), behind one small Worker
 ([`cloudflare/clinic-cloud`](cloudflare/clinic-cloud)). Each phone is connected once under
-**Settings > Clinic sync** by pasting the clinic code; the code is not inside the public app download.
+automatically: the release build includes the `CLINIC_CODE` secret, so no one has to type it (it can still be entered by hand under **Settings > Clinic sync**). Note that anyone with the public APK could extract it.
 
 - New, edited and deleted bills are sent within a few seconds; other phones fetch changes every 30 seconds
   while open, when the app comes back to the screen, and on pull-down in Bills.

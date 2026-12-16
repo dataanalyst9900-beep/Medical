@@ -33,7 +33,9 @@ class BackupService {
       await f.writeAsBytes(bytes);
       file = XFile(f.path, mimeType: 'application/json');
     }
-    final result = await SharePlus.instance.share(ShareParams(files: [file], title: 'Clinic backup', subject: name, fileNameOverrides: [name]));
+    final result = await SharePlus.instance.share(
+      ShareParams(files: [file], title: 'Clinic backup', subject: name, fileNameOverrides: [name]),
+    );
     if (result.status != ShareResultStatus.dismissed) store.markBackedUp();
   }
 

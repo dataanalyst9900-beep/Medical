@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +29,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   Medicine? _selected;
+  Timer? _guard;
   int _qty = 1;
 
   @override
@@ -37,6 +40,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
 
   @override
   void dispose() {
+    _guard?.cancel();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -59,6 +63,12 @@ class _NewBillScreenState extends State<NewBillScreen> {
     final m = _selected!;
     final before = store.snapshotDraft();
     store.addToDraft(m, _qty);
+    // "Generate Bill" appears where "Add to bill" was. Hold it for a moment so a
+    // quick second tap cannot make the bill by mistake.
+    _guard?.cancel();
+    _guard = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _guard = null);
+    });
     setState(() => _selected = null);
     showToast(context, m.isService ? 'Added to bill' : 'Medicine added', onUndo: () => store.restoreDraft(before), lift: _barLift);
   }
@@ -267,7 +277,8 @@ class _NewBillScreenState extends State<NewBillScreen> {
             label: 'Price',
             amount: money(selected.unitPrice * _qty, store.currency),
             caption: selected.isService ? '×$_qty' : '$_qty ${plural(selected.unit, _qty)}',
-            button: PrimaryButton(label: 'Add to bill', icon: Icons.add_rounded, height: 54, onPressed: _addSelected),
+            adding: true,
+            button: PrimaryButton(label: 'Add to bill', icon: Icons.add_rounded, height: 54, color: AppColors.add, onPressed: _addSelected),
           )
         else if (!hideTotal)
           _BottomBar(
@@ -280,7 +291,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
               label: draft.isEditing ? 'Save changes' : 'Generate Bill',
               icon: draft.isEditing ? Icons.check_rounded : Icons.receipt_long_rounded,
               height: 54,
-              onPressed: draft.lines.isEmpty ? null : _generate,
+              onPressed: draft.lines.isEmpty || _guard != null ? null : _generate,
             ),
           ),
       ],
@@ -443,14 +454,17 @@ class _QuantityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final quick = medicine.form.suggestedQty > 1 ? [5, 10, 20, 30] : [1, 2, 3, 4];
     return AppCard(
-      borderColor: AppColors.teal.withValues(alpha: 0.35),
+      color: AppColors.addSoft,
+      borderColor: AppColors.addLine,
       padding: const EdgeInsets.fromLTRB(16, 12, 6, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('ADDING TO BILL', style: AppText.label.copyWith(fontSize: 12, color: AppColors.addDark, letterSpacing: 1)),
+          const SizedBox(height: 6),
           Row(
             children: [
-              IconBubble(formIcon(medicine.form), size: 40),
+              IconBubble(formIcon(medicine.form), size: 40, color: AppColors.add, background: Colors.white),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -478,7 +492,14 @@ class _QuantityCard extends StatelessWidget {
             padding: const EdgeInsets.only(right: 10),
             child: Row(
               children: [
-                RoundIconButton(icon: Icons.remove_rounded, onPressed: onMinus, size: 52, tooltip: 'One less'),
+                RoundIconButton(
+                  icon: Icons.remove_rounded,
+                  onPressed: onMinus,
+                  size: 52,
+                  tooltip: 'One less',
+                  softColor: Colors.white,
+                  iconColor: AppColors.addDark,
+                ),
                 Expanded(
                   child: Semantics(
                     button: true,
@@ -506,7 +527,14 @@ class _QuantityCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                RoundIconButton(icon: Icons.add_rounded, onPressed: onPlus, size: 52, tooltip: 'One more', filled: true),
+                RoundIconButton(
+                  icon: Icons.add_rounded,
+                  onPressed: onPlus,
+                  size: 52,
+                  tooltip: 'One more',
+                  filled: true,
+                  color: AppColors.add,
+                ),
               ],
             ),
           ),
@@ -540,7 +568,7 @@ class _QuickQty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: selected ? AppColors.tealSoft : AppColors.bg,
+    color: selected ? AppColors.add : Colors.white,
     borderRadius: BorderRadius.circular(12),
     child: InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -548,7 +576,7 @@ class _QuickQty extends StatelessWidget {
       child: SizedBox(
         height: 42,
         child: Center(
-          child: Text('$n', style: AppText.bodyStrong.copyWith(color: selected ? AppColors.tealDark : AppColors.ink, fontSize: 16)),
+          child: Text('$n', style: AppText.bodyStrong.copyWith(color: selected ? Colors.white : AppColors.ink, fontSize: 16)),
         ),
       ),
     ),
@@ -596,7 +624,7 @@ class _ItemsCard extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 4),
           child: Row(
             children: [
-              Expanded(child: Text('ITEMS · ${draft.lines.length}', style: AppText.label.copyWith(fontSize: 13))),
+              Expanded(child: Text('ON THIS BILL · ${draft.lines.length}', style: AppText.label.copyWith(fontSize: 13))),
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(44, 40), padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: () async {
@@ -948,7 +976,7 @@ class _OtherItemSheetState extends State<_OtherItemSheet> {
               onSubmitted: (_) => _add(),
             ),
             const SizedBox(height: 22),
-            PrimaryButton(label: 'Add to bill', icon: Icons.add_rounded, onPressed: _add),
+            PrimaryButton(label: 'Add to bill', icon: Icons.add_rounded, color: AppColors.add, onPressed: _add),
           ],
         ),
       ),
@@ -957,17 +985,20 @@ class _OtherItemSheetState extends State<_OtherItemSheet> {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.label, required this.amount, required this.caption, required this.button});
+  const _BottomBar({required this.label, required this.amount, required this.caption, required this.button, this.adding = false});
   final String label;
+
+  /// Amber while a medicine is being added, so it never looks like the bill total.
+  final bool adding;
   final String amount;
   final String caption;
   final Widget button;
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.line)),
+    decoration: BoxDecoration(
+      color: adding ? AppColors.addSoft : AppColors.surface,
+      border: Border(top: BorderSide(color: adding ? AppColors.addLine : AppColors.line)),
     ),
     padding: const EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 10),
     child: Row(
@@ -978,13 +1009,17 @@ class _BottomBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(label, style: AppText.label.copyWith(fontSize: 13)),
+              Text(label, style: AppText.label.copyWith(fontSize: 13, color: adding ? AppColors.addDark : null)),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 160),
-                  child: Text(amount, key: ValueKey(amount), style: AppText.bigMoney.copyWith(fontSize: 26)),
+                  child: Text(
+                    amount,
+                    key: ValueKey(amount),
+                    style: AppText.bigMoney.copyWith(fontSize: 26, color: adding ? AppColors.addDark : null),
+                  ),
                 ),
               ),
               Text(caption, style: AppText.secondary.copyWith(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),

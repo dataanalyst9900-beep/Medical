@@ -18,10 +18,10 @@ class ScreenshotImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget broken(BuildContext _, Object _, StackTrace? _) => Container(
-          color: AppColors.bg,
-          alignment: Alignment.center,
-          child: const Icon(Icons.image_not_supported_outlined, color: AppColors.muted),
-        );
+      color: AppColors.bg,
+      alignment: Alignment.center,
+      child: const Icon(Icons.image_not_supported_outlined, color: AppColors.muted),
+    );
     if (kIsWeb || path.startsWith('http') || path.startsWith('blob:') || path.startsWith('data:')) {
       return Image.network(path, fit: fit, errorBuilder: broken);
     }
@@ -42,15 +42,17 @@ class ScreenshotViewer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF0E1615),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF0E1615),
-          foregroundColor: Colors.white,
-          title: Text(title, style: AppText.bodyStrong.copyWith(color: Colors.white)),
-        ),
-        body: InteractiveViewer(
-          maxScale: 5,
-          child: Center(child: ScreenshotImage(path, fit: BoxFit.contain, cloudKey: cloudKey)),
-        ),
-      );
+    backgroundColor: const Color(0xFF0E1615),
+    appBar: AppBar(
+      backgroundColor: const Color(0xFF0E1615),
+      foregroundColor: Colors.white,
+      title: Text(title, style: AppText.bodyStrong.copyWith(color: Colors.white)),
+    ),
+    body: InteractiveViewer(
+      maxScale: 5,
+      child: Center(
+        child: ScreenshotImage(path, fit: BoxFit.contain, cloudKey: cloudKey),
+      ),
+    ),
+  );
 }

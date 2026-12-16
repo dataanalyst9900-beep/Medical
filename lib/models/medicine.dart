@@ -17,18 +17,11 @@ enum MedicineForm {
   final String packWord;
   final int suggestedQty;
 
-  static MedicineForm byName(String? name) =>
-      MedicineForm.values.firstWhere((f) => f.name == name, orElse: () => MedicineForm.other);
+  static MedicineForm byName(String? name) => MedicineForm.values.firstWhere((f) => f.name == name, orElse: () => MedicineForm.other);
 }
 
 class Medicine {
-  Medicine({
-    required this.id,
-    required this.name,
-    required this.form,
-    required this.packPrice,
-    required this.unitsPerPack,
-  });
+  Medicine({required this.id, required this.name, required this.form, required this.packPrice, required this.unitsPerPack});
 
   final String id;
   final String name;
@@ -55,26 +48,20 @@ class Medicine {
       : '${form.packWord[0].toUpperCase()}${form.packWord.substring(1)} of $unitsPerPack ${form.unit}s';
 
   Medicine copyWith({String? name, MedicineForm? form, double? packPrice, int? unitsPerPack}) => Medicine(
-        id: id,
-        name: name ?? this.name,
-        form: form ?? this.form,
-        packPrice: packPrice ?? this.packPrice,
-        unitsPerPack: unitsPerPack ?? this.unitsPerPack,
-      );
+    id: id,
+    name: name ?? this.name,
+    form: form ?? this.form,
+    packPrice: packPrice ?? this.packPrice,
+    unitsPerPack: unitsPerPack ?? this.unitsPerPack,
+  );
 
-  Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'form': form.name,
-        'packPrice': packPrice,
-        'unitsPerPack': unitsPerPack,
-      };
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'form': form.name, 'packPrice': packPrice, 'unitsPerPack': unitsPerPack};
 
   factory Medicine.fromJson(Map<String, dynamic> j) => Medicine(
-        id: j['id'] as String,
-        name: j['name'] as String,
-        form: MedicineForm.byName(j['form'] as String?),
-        packPrice: (j['packPrice'] as num).toDouble(),
-        unitsPerPack: (j['unitsPerPack'] as num).toInt(),
-      );
+    id: j['id'] as String,
+    name: j['name'] as String,
+    form: MedicineForm.byName(j['form'] as String?),
+    packPrice: (j['packPrice'] as num).toDouble(),
+    unitsPerPack: (j['unitsPerPack'] as num).toInt(),
+  );
 }

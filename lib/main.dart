@@ -13,12 +13,14 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
-    systemNavigationBarIconBrightness: Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.white,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs);
   final updater = Updater(store);
@@ -36,22 +38,22 @@ class ClinicBillingApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StoreScope(
-        store: store,
-        child: MaterialApp(
-          title: Brand.appName,
-          debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
-          // Keep text readable but stop very large system font sizes breaking layouts.
-          builder: (context, child) {
-            final mq = MediaQuery.of(context);
-            return MediaQuery(
-              data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.3)),
-              child: child!,
-            );
-          },
-          home: const _Root(),
-        ),
-      );
+    store: store,
+    child: MaterialApp(
+      title: Brand.appName,
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(),
+      // Keep text readable but stop very large system font sizes breaking layouts.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 1.0, maxScaleFactor: 1.3)),
+          child: child!,
+        );
+      },
+      home: const _Root(),
+    ),
+  );
 }
 
 class _Root extends StatelessWidget {

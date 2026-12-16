@@ -1,13 +1,7 @@
 /// One medicine on a bill. Name and price are copied in, so a bill never
 /// changes later if the medicine's price is edited.
 class BillLine {
-  BillLine({
-    required this.medicineId,
-    required this.name,
-    required this.unit,
-    required this.quantity,
-    required this.unitPrice,
-  });
+  BillLine({required this.medicineId, required this.name, required this.unit, required this.quantity, required this.unitPrice});
 
   final String medicineId;
   final String name;
@@ -28,24 +22,17 @@ class BillLine {
   /// "Rs 2.50 per tablet", or just the price for services and other items.
   bool get showsUnitPrice => !(unit.isEmpty || unit == 'service' || isCustom);
 
-  BillLine withQuantity(int q) =>
-      BillLine(medicineId: medicineId, name: name, unit: unit, quantity: q, unitPrice: unitPrice);
+  BillLine withQuantity(int q) => BillLine(medicineId: medicineId, name: name, unit: unit, quantity: q, unitPrice: unitPrice);
 
-  Map<String, dynamic> toJson() => {
-        'medicineId': medicineId,
-        'name': name,
-        'unit': unit,
-        'quantity': quantity,
-        'unitPrice': unitPrice,
-      };
+  Map<String, dynamic> toJson() => {'medicineId': medicineId, 'name': name, 'unit': unit, 'quantity': quantity, 'unitPrice': unitPrice};
 
   factory BillLine.fromJson(Map<String, dynamic> j) => BillLine(
-        medicineId: j['medicineId'] as String,
-        name: j['name'] as String,
-        unit: j['unit'] as String,
-        quantity: (j['quantity'] as num).toInt(),
-        unitPrice: (j['unitPrice'] as num).toDouble(),
-      );
+    medicineId: j['medicineId'] as String,
+    name: j['name'] as String,
+    unit: j['unit'] as String,
+    quantity: (j['quantity'] as num).toInt(),
+    unitPrice: (j['unitPrice'] as num).toDouble(),
+  );
 }
 
 class Bill {
@@ -94,64 +81,64 @@ class Bill {
   String get displayPatient => patientName.trim().isEmpty ? 'Walk-in patient' : patientName.trim();
 
   Bill withScreenshot(String? path, {String? cloud}) => Bill(
-        id: id,
-        number: number,
-        createdAt: createdAt,
-        lines: lines,
-        patientName: patientName,
-        doctorFee: doctorFee,
-        otherCharges: otherCharges,
-        discount: discount,
-        paymentScreenshot: path,
-        cloudScreenshot: path == null ? null : cloud,
-        customerPhone: customerPhone,
-        editedAt: editedAt,
-      );
+    id: id,
+    number: number,
+    createdAt: createdAt,
+    lines: lines,
+    patientName: patientName,
+    doctorFee: doctorFee,
+    otherCharges: otherCharges,
+    discount: discount,
+    paymentScreenshot: path,
+    cloudScreenshot: path == null ? null : cloud,
+    customerPhone: customerPhone,
+    editedAt: editedAt,
+  );
 
   Bill withCloud(String? cloud) => Bill(
-        id: id,
-        number: number,
-        createdAt: createdAt,
-        lines: lines,
-        patientName: patientName,
-        doctorFee: doctorFee,
-        otherCharges: otherCharges,
-        discount: discount,
-        paymentScreenshot: paymentScreenshot,
-        cloudScreenshot: cloud,
-        customerPhone: customerPhone,
-        editedAt: editedAt,
-      );
+    id: id,
+    number: number,
+    createdAt: createdAt,
+    lines: lines,
+    patientName: patientName,
+    doctorFee: doctorFee,
+    otherCharges: otherCharges,
+    discount: discount,
+    paymentScreenshot: paymentScreenshot,
+    cloudScreenshot: cloud,
+    customerPhone: customerPhone,
+    editedAt: editedAt,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'number': number,
-        'createdAt': createdAt.toIso8601String(),
-        'lines': lines.map((l) => l.toJson()).toList(),
-        'patientName': patientName,
-        'doctorFee': doctorFee,
-        'otherCharges': otherCharges,
-        'discount': discount,
-        'paymentScreenshot': paymentScreenshot,
-        'cloudScreenshot': cloudScreenshot,
-        'customerPhone': customerPhone,
-        'editedAt': editedAt?.toIso8601String(),
-      };
+    'id': id,
+    'number': number,
+    'createdAt': createdAt.toIso8601String(),
+    'lines': lines.map((l) => l.toJson()).toList(),
+    'patientName': patientName,
+    'doctorFee': doctorFee,
+    'otherCharges': otherCharges,
+    'discount': discount,
+    'paymentScreenshot': paymentScreenshot,
+    'cloudScreenshot': cloudScreenshot,
+    'customerPhone': customerPhone,
+    'editedAt': editedAt?.toIso8601String(),
+  };
 
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
-        id: j['id'] as String,
-        number: (j['number'] as num).toInt(),
-        createdAt: DateTime.parse(j['createdAt'] as String),
-        lines: (j['lines'] as List).map((e) => BillLine.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
-        patientName: (j['patientName'] as String?) ?? '',
-        doctorFee: ((j['doctorFee'] as num?) ?? 0).toDouble(),
-        otherCharges: ((j['otherCharges'] as num?) ?? 0).toDouble(),
-        discount: ((j['discount'] as num?) ?? 0).toDouble(),
-        paymentScreenshot: j['paymentScreenshot'] as String?,
-        cloudScreenshot: j['cloudScreenshot'] as String?,
-        customerPhone: (j['customerPhone'] as String?) ?? '',
-        editedAt: j['editedAt'] == null ? null : DateTime.tryParse(j['editedAt'] as String),
-      );
+    id: j['id'] as String,
+    number: (j['number'] as num).toInt(),
+    createdAt: DateTime.parse(j['createdAt'] as String),
+    lines: (j['lines'] as List).map((e) => BillLine.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    patientName: (j['patientName'] as String?) ?? '',
+    doctorFee: ((j['doctorFee'] as num?) ?? 0).toDouble(),
+    otherCharges: ((j['otherCharges'] as num?) ?? 0).toDouble(),
+    discount: ((j['discount'] as num?) ?? 0).toDouble(),
+    paymentScreenshot: j['paymentScreenshot'] as String?,
+    cloudScreenshot: j['cloudScreenshot'] as String?,
+    customerPhone: (j['customerPhone'] as String?) ?? '',
+    editedAt: j['editedAt'] == null ? null : DateTime.tryParse(j['editedAt'] as String),
+  );
 }
 
 /// The bill being built on the New Bill screen. It is saved as you go, so
@@ -191,35 +178,35 @@ class DraftBill {
   bool get hasDetails => hasExtras || patientName.trim().isNotEmpty || customerPhone.trim().isNotEmpty;
 
   DraftBill copy() => DraftBill(
-        lines: List.of(lines),
-        patientName: patientName,
-        customerPhone: customerPhone,
-        editingBillId: editingBillId,
-        editingBillNumber: editingBillNumber,
-        doctorFee: doctorFee,
-        otherCharges: otherCharges,
-        discount: discount,
-      );
+    lines: List.of(lines),
+    patientName: patientName,
+    customerPhone: customerPhone,
+    editingBillId: editingBillId,
+    editingBillNumber: editingBillNumber,
+    doctorFee: doctorFee,
+    otherCharges: otherCharges,
+    discount: discount,
+  );
 
   Map<String, dynamic> toJson() => {
-        'lines': lines.map((l) => l.toJson()).toList(),
-        'patientName': patientName,
-        'customerPhone': customerPhone,
-        'doctorFee': doctorFee,
-        'otherCharges': otherCharges,
-        'discount': discount,
-        'editingBillId': editingBillId,
-        'editingBillNumber': editingBillNumber,
-      };
+    'lines': lines.map((l) => l.toJson()).toList(),
+    'patientName': patientName,
+    'customerPhone': customerPhone,
+    'doctorFee': doctorFee,
+    'otherCharges': otherCharges,
+    'discount': discount,
+    'editingBillId': editingBillId,
+    'editingBillNumber': editingBillNumber,
+  };
 
   factory DraftBill.fromJson(Map<String, dynamic> j) => DraftBill(
-        lines: (j['lines'] as List? ?? []).map((e) => BillLine.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
-        patientName: (j['patientName'] as String?) ?? '',
-        customerPhone: (j['customerPhone'] as String?) ?? '',
-        doctorFee: ((j['doctorFee'] as num?) ?? 0).toDouble(),
-        otherCharges: ((j['otherCharges'] as num?) ?? 0).toDouble(),
-        discount: ((j['discount'] as num?) ?? 0).toDouble(),
-        editingBillId: j['editingBillId'] as String?,
-        editingBillNumber: (j['editingBillNumber'] as num?)?.toInt(),
-      );
+    lines: (j['lines'] as List? ?? []).map((e) => BillLine.fromJson(Map<String, dynamic>.from(e as Map))).toList(),
+    patientName: (j['patientName'] as String?) ?? '',
+    customerPhone: (j['customerPhone'] as String?) ?? '',
+    doctorFee: ((j['doctorFee'] as num?) ?? 0).toDouble(),
+    otherCharges: ((j['otherCharges'] as num?) ?? 0).toDouble(),
+    discount: ((j['discount'] as num?) ?? 0).toDouble(),
+    editingBillId: j['editingBillId'] as String?,
+    editingBillNumber: (j['editingBillNumber'] as num?)?.toInt(),
+  );
 }

@@ -88,9 +88,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: alshamaim
+          CLINIC_CODE_SECRET: ${{ secrets.CLINIC_CODE }}
         run: |
+          # Built in so every phone syncs without typing the code.
+          CLINIC_CODE=$(printf '%s' "$CLINIC_CODE_SECRET" | tr -d '[:space:]')
           flutter build apk --release --build-name "$VERSION" --build-number "$BUILD" \
-            --dart-define=CLOUD_URL="$CLOUD_URL"
+            --dart-define=CLOUD_URL="$CLOUD_URL" \
+            --dart-define=CLINIC_CODE="$CLINIC_CODE"
 
       - name: Prepare release files
         run: |

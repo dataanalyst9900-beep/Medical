@@ -165,6 +165,7 @@ void main() {
         await t.pumpAndSettle();
         await shot(t, '08b_bill_ready');
 
+        await t.pump(const Duration(milliseconds: 1300));
         await t.tap(find.text('Generate Bill'));
         await shot(t, '09_bill_saved');
         await t.drag(find.byType(ListView).first, const Offset(0, -600));

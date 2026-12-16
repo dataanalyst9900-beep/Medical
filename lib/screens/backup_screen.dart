@@ -44,12 +44,15 @@ class _BackupScreenState extends State<BackupScreen> {
     if (data == null || !mounted) return;
     final bills = (data['bills'] as List?)?.length ?? 0;
     final meds = (data['medicines'] as List?)?.length ?? 0;
-    final ok = await confirmAction(context,
-        title: 'Restore this backup?',
-        message: 'It has $bills ${plural('bill', bills)} and $meds ${plural('medicine', meds)}. '
-            'It will replace what is on this phone now.',
-        confirmLabel: 'Restore',
-        icon: Icons.settings_backup_restore_rounded);
+    final ok = await confirmAction(
+      context,
+      title: 'Restore this backup?',
+      message:
+          'It has $bills ${plural('bill', bills)} and $meds ${plural('medicine', meds)}. '
+          'It will replace what is on this phone now.',
+      confirmLabel: 'Restore',
+      icon: Icons.settings_backup_restore_rounded,
+    );
     if (!ok || !mounted) return;
     setState(() => _working = true);
     try {
@@ -69,74 +72,88 @@ class _BackupScreenState extends State<BackupScreen> {
     final safe = last != null && DateTime.now().difference(last).inDays < 7;
     return Scaffold(
       body: SafeArea(
-        child: Column(children: [
-          ScreenHeader(title: 'Backup & Restore', leading: const BackCircleButton()),
-          Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 30), children: [
-              AppCard(
-                padding: const EdgeInsets.all(22),
-                child: Column(children: [
-                  IconBubble(
-                    safe ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
-                    size: 72,
-                    color: safe ? AppColors.teal : AppColors.amber,
-                    background: safe ? AppColors.tealSoft : AppColors.amberSoft,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(safe ? 'Your data is backed up' : 'Make a backup', style: AppText.title, textAlign: TextAlign.center),
-                  const SizedBox(height: 6),
-                  Text(
-                    last == null ? 'No backup yet. It only takes a moment.' : 'Last backup: ${friendlyDate(last)}, ${timeOf(last)}',
-                    style: AppText.secondary,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${store.bills.length} ${plural('bill', store.bills.length)} · ${store.medicines.length} ${plural('medicine', store.medicines.length)}',
-                    style: AppText.secondary,
-                  ),
-                  const SizedBox(height: 20),
-                  PrimaryButton(
-                    label: _working ? 'Please wait…' : 'Back up now',
-                    icon: Icons.cloud_upload_rounded,
-                    onPressed: _working ? null : _backUp,
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 14),
-              AppCard(
-                padding: const EdgeInsets.all(16),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const IconBubble(Icons.lightbulb_outline_rounded, size: 40),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Back up saves one file with all your bills, medicines and payment screenshots. '
-                      'Send it to Google Drive, WhatsApp or email so it is safe even if this phone is lost.',
-                      style: AppText.body.copyWith(fontSize: 15),
+        child: Column(
+          children: [
+            ScreenHeader(title: 'Backup & Restore', leading: const BackCircleButton()),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 30),
+                children: [
+                  AppCard(
+                    padding: const EdgeInsets.all(22),
+                    child: Column(
+                      children: [
+                        IconBubble(
+                          safe ? Icons.cloud_done_rounded : Icons.cloud_upload_rounded,
+                          size: 72,
+                          color: safe ? AppColors.teal : AppColors.amber,
+                          background: safe ? AppColors.tealSoft : AppColors.amberSoft,
+                        ),
+                        const SizedBox(height: 14),
+                        Text(safe ? 'Your data is backed up' : 'Make a backup', style: AppText.title, textAlign: TextAlign.center),
+                        const SizedBox(height: 6),
+                        Text(
+                          last == null ? 'No backup yet. It only takes a moment.' : 'Last backup: ${friendlyDate(last)}, ${timeOf(last)}',
+                          style: AppText.secondary,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${store.bills.length} ${plural('bill', store.bills.length)} · ${store.medicines.length} ${plural('medicine', store.medicines.length)}',
+                          style: AppText.secondary,
+                        ),
+                        const SizedBox(height: 20),
+                        PrimaryButton(
+                          label: _working ? 'Please wait…' : 'Back up now',
+                          icon: Icons.cloud_upload_rounded,
+                          onPressed: _working ? null : _backUp,
+                        ),
+                      ],
                     ),
                   ),
-                ]),
+                  const SizedBox(height: 14),
+                  AppCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const IconBubble(Icons.lightbulb_outline_rounded, size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'Back up saves one file with all your bills, medicines and payment screenshots. '
+                            'Send it to Google Drive, WhatsApp or email so it is safe even if this phone is lost.',
+                            style: AppText.body.copyWith(fontSize: 15),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  AppCard(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: store.settings.backupReminder,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: AppColors.teal,
+                      onChanged: (v) => store.updateSettings((s) => s.backupReminder = v),
+                      title: Text('Remind me every week', style: AppText.bodyStrong),
+                      subtitle: Text('A small note on the Overview', style: AppText.secondary.copyWith(fontSize: 14)),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  SectionLabel('MOVING TO A NEW PHONE?'),
+                  SoftButton(
+                    label: 'Restore from a backup file',
+                    icon: Icons.settings_backup_restore_rounded,
+                    onPressed: _working ? null : _restore,
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              AppCard(
-                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                child: SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: store.settings.backupReminder,
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: AppColors.teal,
-                  onChanged: (v) => store.updateSettings((s) => s.backupReminder = v),
-                  title: Text('Remind me every week', style: AppText.bodyStrong),
-                  subtitle: Text('A small note on the Overview', style: AppText.secondary.copyWith(fontSize: 14)),
-                ),
-              ),
-              const SizedBox(height: 26),
-              SectionLabel('MOVING TO A NEW PHONE?'),
-              SoftButton(label: 'Restore from a backup file', icon: Icons.settings_backup_restore_rounded, onPressed: _working ? null : _restore),
-            ]),
-          ),
-        ]),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -6,10 +6,7 @@ const _tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy',
 
 String _below100(int n) => n < 20 ? _ones[n] : [_tens[n ~/ 10], if (n % 10 > 0) _ones[n % 10]].join(' ');
 
-String _below1000(int n) => [
-      if (n >= 100) '${_ones[n ~/ 100]} Hundred',
-      if (n % 100 > 0) _below100(n % 100),
-    ].join(' ');
+String _below1000(int n) => [if (n >= 100) '${_ones[n ~/ 100]} Hundred', if (n % 100 > 0) _below100(n % 100)].join(' ');
 
 /// A whole number in words using lakh and crore, as written on bills in Pakistan.
 String numberInWords(int n) {

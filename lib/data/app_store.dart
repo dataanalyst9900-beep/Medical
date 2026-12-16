@@ -76,13 +76,9 @@ class AppStore extends ChangeNotifier {
   Future<void> _save({bool medicines = false, bool bills = false, bool settings = false, bool draft = false, bool cloud = false}) async {
     if (cloud) {
       await _prefs.setString(
-          _kCloud,
-          jsonEncode({
-            'code': cloudCode,
-            'cursor': syncCursor,
-            'pending': pendingSync.toList(),
-            'lastSyncAt': lastSyncAt?.toIso8601String(),
-          }));
+        _kCloud,
+        jsonEncode({'code': cloudCode, 'cursor': syncCursor, 'pending': pendingSync.toList(), 'lastSyncAt': lastSyncAt?.toIso8601String()}),
+      );
     }
     if (medicines) await _prefs.setString(_kMedicines, jsonEncode(this.medicines.map((e) => e.toJson()).toList()));
     if (bills) await _prefs.setString(_kBills, jsonEncode(this.bills.map((e) => e.toJson()).toList()));
@@ -139,8 +135,7 @@ class AppStore extends ChangeNotifier {
     pendingSync = {...pendingSync}..removeAll(ids);
     if (renumbered.isNotEmpty) {
       bills = [
-        for (final b in bills)
-          renumbered.containsKey(b.id) ? Bill.fromJson({...b.toJson(), 'number': renumbered[b.id]}) : b,
+        for (final b in bills) renumbered.containsKey(b.id) ? Bill.fromJson({...b.toJson(), 'number': renumbered[b.id]}) : b,
       ];
       _bumpNextNumber();
       _changed(bills: true, settings: true, cloud: true);
@@ -298,13 +293,15 @@ class AppStore extends ChangeNotifier {
 
   /// Adds something typed straight onto the bill, such as an ultrasound.
   void addCustomItem(String name, double price, {int quantity = 1}) {
-    draft.lines.add(BillLine(
-      medicineId: 'custom-${DateTime.now().microsecondsSinceEpoch}',
-      name: name.trim(),
-      unit: '',
-      quantity: quantity,
-      unitPrice: price,
-    ));
+    draft.lines.add(
+      BillLine(
+        medicineId: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+        name: name.trim(),
+        unit: '',
+        quantity: quantity,
+        unitPrice: price,
+      ),
+    );
     _changed(draft: true);
   }
 
@@ -418,8 +415,7 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Bills whose screenshot is on the phone but not yet in cloud storage.
-  List<Bill> get screenshotsToUpload =>
-      bills.where((b) => b.paymentScreenshot != null && b.cloudScreenshot == null).toList();
+  List<Bill> get screenshotsToUpload => bills.where((b) => b.paymentScreenshot != null && b.cloudScreenshot == null).toList();
 
   /// Lets screens start a cloud upload without knowing how it works.
   void Function(Bill bill)? uploadScreenshot;
@@ -463,14 +459,14 @@ class AppStore extends ChangeNotifier {
   // ---------- backup ----------
 
   Map<String, dynamic> exportData({Map<String, String>? screenshots}) => {
-        'app': 'clinic_billing',
-        'version': 1,
-        'exportedAt': DateTime.now().toIso8601String(),
-        'settings': settings.toJson(),
-        'medicines': medicines.map((e) => e.toJson()).toList(),
-        'bills': bills.map((e) => e.toJson()).toList(),
-        'screenshots': ?screenshots,
-      };
+    'app': 'clinic_billing',
+    'version': 1,
+    'exportedAt': DateTime.now().toIso8601String(),
+    'settings': settings.toJson(),
+    'medicines': medicines.map((e) => e.toJson()).toList(),
+    'bills': bills.map((e) => e.toJson()).toList(),
+    'screenshots': ?screenshots,
+  };
 
   /// Throws [FormatException] with a friendly message when the file is not a backup.
   void importData(Map<String, dynamic> data, {Map<String, String> screenshotPaths = const {}}) {
@@ -518,11 +514,11 @@ class UpdateInfo {
   bool get needsPerson => needsPermission || needsTap;
 
   UpdateInfo copyWith({bool? needsPermission, bool? needsTap}) => UpdateInfo(
-        version: version,
-        notes: notes,
-        needsPermission: needsPermission ?? this.needsPermission,
-        needsTap: needsTap ?? this.needsTap,
-      );
+    version: version,
+    notes: notes,
+    needsPermission: needsPermission ?? this.needsPermission,
+    needsTap: needsTap ?? this.needsTap,
+  );
 }
 
 /// Gives every screen access to the store and rebuilds it on changes.

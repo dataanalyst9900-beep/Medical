@@ -59,17 +59,30 @@ class _HomeShellState extends State<HomeShell> {
         if (!didPop) _go(0);
       },
       child: Scaffold(
-        body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(index: _tab, children: pages),
+        ),
         bottomNavigationBar: DecoratedBox(
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFE5E9E7)))),
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: Color(0xFFE5E9E7))),
+          ),
           child: NavigationBar(
             selectedIndex: _tab,
             onDestinationSelected: _go,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             destinations: const [
               NavigationDestination(icon: Icon(Icons.add_card_outlined), selectedIcon: Icon(Icons.add_card_rounded), label: 'New Bill'),
-              NavigationDestination(icon: Icon(Icons.medication_outlined), selectedIcon: Icon(Icons.medication_rounded), label: 'Medicines'),
-              NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'Bills'),
+              NavigationDestination(
+                icon: Icon(Icons.medication_outlined),
+                selectedIcon: Icon(Icons.medication_rounded),
+                label: 'Medicines',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.receipt_long_outlined),
+                selectedIcon: Icon(Icons.receipt_long_rounded),
+                label: 'Bills',
+              ),
               NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded), label: 'Overview'),
             ],
           ),
