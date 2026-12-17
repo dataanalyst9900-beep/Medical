@@ -21,7 +21,7 @@ enum MedicineForm {
 }
 
 class Medicine {
-  Medicine({required this.id, required this.name, required this.form, required this.packPrice, required this.unitsPerPack});
+  Medicine({required this.id, required this.name, required this.form, required this.packPrice, required this.unitsPerPack, this.stock});
 
   final String id;
   final String name;
@@ -32,6 +32,25 @@ class Medicine {
 
   /// How many single pieces are in that pack.
   final int unitsPerPack;
+
+  /// Pieces left in stock (tablets, bottles…), or null when not tracked.
+  final int? stock;
+
+  bool get tracksStock => stock != null && !isService;
+
+  /// "48 tablets left" or "2 boxes + 4 tablets left".
+  String stockLabel([int? pieces]) {
+    final n = pieces ?? stock ?? 0;
+    if (n <= 0) return 'Out of stock';
+    String units(int k) => '$k ${k == 1 ? form.unit : '${form.unit}s'}';
+    if (unitsPerPack > 1 && n >= unitsPerPack) {
+      final packs = n ~/ unitsPerPack;
+      final rest = n % unitsPerPack;
+      final p = '$packs ${packs == 1 ? form.packWord : '${form.packWord}${form.packWord.endsWith('x') ? 'es' : 's'}'}';
+      return rest == 0 ? '$p left' : '$p + ${units(rest)} left';
+    }
+    return '${units(n)} left';
+  }
 
   /// The app bills per piece, so nobody has to divide by hand.
   double get unitPrice => unitsPerPack <= 0 ? packPrice : packPrice / unitsPerPack;
@@ -47,15 +66,24 @@ class Medicine {
       ? '1 ${form.unit}'
       : '${form.packWord[0].toUpperCase()}${form.packWord.substring(1)} of $unitsPerPack ${form.unit}s';
 
-  Medicine copyWith({String? name, MedicineForm? form, double? packPrice, int? unitsPerPack}) => Medicine(
-    id: id,
-    name: name ?? this.name,
-    form: form ?? this.form,
-    packPrice: packPrice ?? this.packPrice,
-    unitsPerPack: unitsPerPack ?? this.unitsPerPack,
-  );
+  Medicine copyWith({String? name, MedicineForm? form, double? packPrice, int? unitsPerPack, int? stock, bool clearStock = false}) =>
+      Medicine(
+        id: id,
+        name: name ?? this.name,
+        form: form ?? this.form,
+        packPrice: packPrice ?? this.packPrice,
+        unitsPerPack: unitsPerPack ?? this.unitsPerPack,
+        stock: clearStock ? null : (stock ?? this.stock),
+      );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'form': form.name, 'packPrice': packPrice, 'unitsPerPack': unitsPerPack};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'form': form.name,
+    'packPrice': packPrice,
+    'unitsPerPack': unitsPerPack,
+    'stock': ?stock,
+  };
 
   factory Medicine.fromJson(Map<String, dynamic> j) => Medicine(
     id: j['id'] as String,
@@ -63,5 +91,6 @@ class Medicine {
     form: MedicineForm.byName(j['form'] as String?),
     packPrice: (j['packPrice'] as num).toDouble(),
     unitsPerPack: (j['unitsPerPack'] as num).toInt(),
+    stock: (j['stock'] as num?)?.toInt(),
   );
 }

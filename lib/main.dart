@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +9,7 @@ import 'data/app_store.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
 import 'services/cloud_photos.dart';
+import 'services/bill_alerts.dart';
 import 'services/cloud_sync.dart';
 import 'services/update_service.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +33,9 @@ Future<void> main() async {
   updater.start();
   CloudPhotos(store).start();
   CloudSync(store).start();
+  await BillAlerts.init();
+  store.onNewRemoteBills = (bills) => BillAlerts.showNewBills(bills, store.currency);
+  if (store.cloudConnected) unawaited(BillAlerts.askPermission());
 }
 
 class ClinicBillingApp extends StatelessWidget {

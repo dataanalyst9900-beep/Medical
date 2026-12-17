@@ -36,9 +36,9 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     }
   }
 
-  Future<void> _attach(Bill bill) => _run(() async {
+  Future<void> _attach(Bill bill, {bool camera = true}) => _run(() async {
     final store = StoreScope.read(context);
-    final path = await ScreenshotService.pickAndKeep(bill.id);
+    final path = await ScreenshotService.pickAndKeep(bill.id, camera: camera);
     if (path == null || !mounted) return;
     final old = bill.paymentScreenshot;
     store.setScreenshot(bill.id, path);
@@ -46,7 +46,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     final updated = store.billById(bill.id);
     if (updated != null) store.uploadScreenshot?.call(updated);
     if (mounted) showToast(context, 'Payment screenshot attached');
-  }, "Couldn't open your photos. Please try again.");
+  }, camera ? "Couldn't open the camera. Try choosing a photo instead." : "Couldn't open your photos. Please try again.");
 
   Future<void> _removeShot(Bill bill) async {
     final ok = await confirmAction(
@@ -173,6 +173,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                   _PaymentCard(
                     bill: bill,
                     onAttach: () => _attach(bill),
+                    onPickFile: () => _attach(bill, camera: false),
                     onRemove: () => _removeShot(bill),
                     onOpen: () => Navigator.push(
                       context,
@@ -385,9 +386,14 @@ class _DashedLine extends StatelessWidget {
 }
 
 class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({required this.bill, required this.onAttach, required this.onRemove, required this.onOpen});
+  const _PaymentCard({required this.bill, required this.onAttach, required this.onPickFile, required this.onRemove, required this.onOpen});
   final Bill bill;
+
+  /// Opens the camera.
   final VoidCallback onAttach;
+
+  /// Picks a saved photo or file instead.
+  final VoidCallback onPickFile;
   final VoidCallback onRemove;
   final VoidCallback onOpen;
 
@@ -396,22 +402,42 @@ class _PaymentCard extends StatelessWidget {
     final path = bill.paymentScreenshot;
     if (path == null) {
       return AppCard(
-        onTap: onAttach,
-        padding: const EdgeInsets.all(16),
-        child: Row(
+        padding: EdgeInsets.zero,
+        child: Column(
           children: [
-            const IconBubble(Icons.add_photo_alternate_rounded, size: 48),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Attach payment screenshot', style: AppText.bodyStrong),
-                  Text('Optional · for online or bank payments', style: AppText.secondary.copyWith(fontSize: 14)),
-                ],
+            InkWell(
+              onTap: onAttach,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 12, 14),
+                child: Row(
+                  children: [
+                    const IconBubble(Icons.photo_camera_rounded, size: 48),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Take payment photo', style: AppText.bodyStrong),
+                          Text('Optional · opens the camera', style: AppText.secondary.copyWith(fontSize: 14)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                  ],
+                ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            const Divider(height: 1, indent: 16, endIndent: 16, color: AppColors.line),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                onPressed: onPickFile,
+                style: TextButton.styleFrom(minimumSize: const Size(44, 50)),
+                icon: const Icon(Icons.photo_library_outlined, size: 20),
+                label: const Text('Or choose a saved screenshot'),
+              ),
+            ),
           ],
         ),
       );
@@ -452,7 +478,8 @@ class _PaymentCard extends StatelessWidget {
                 Wrap(
                   children: [
                     TextButton(onPressed: onOpen, child: const Text('View')),
-                    TextButton(onPressed: onAttach, child: const Text('Change')),
+                    TextButton(onPressed: onAttach, child: const Text('Retake')),
+                    TextButton(onPressed: onPickFile, child: const Text('Choose')),
                     TextButton(
                       onPressed: onRemove,
                       style: TextButton.styleFrom(foregroundColor: AppColors.danger),

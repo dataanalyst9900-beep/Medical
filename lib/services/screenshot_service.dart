@@ -4,13 +4,14 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Picks a payment screenshot from the gallery and keeps a private copy of it,
+/// Takes a photo of the payment (camera first) or picks one from the phone, and
+/// keeps a private copy of it,
 /// so it stays with the bill even if the original is deleted from the gallery.
 class ScreenshotService {
   static final _picker = ImagePicker();
 
-  static Future<String?> pickAndKeep(String billId) async {
-    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
+  static Future<String?> pickAndKeep(String billId, {bool camera = true}) async {
+    final picked = await _picker.pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
     if (picked == null) return null;
     if (kIsWeb) return picked.path; // a blob URL; good enough for the browser preview
     final dir = await getApplicationDocumentsDirectory();

@@ -30,6 +30,8 @@ class _MedicineFormState extends State<_MedicineForm> {
   late final TextEditingController _price;
   late final TextEditingController _units;
   late MedicineForm _form;
+  late final TextEditingController _stock;
+  bool _stockInPacks = false;
   final _priceFocus = FocusNode();
   final _unitsFocus = FocusNode();
   String? _nameError;
@@ -44,6 +46,14 @@ class _MedicineFormState extends State<_MedicineForm> {
     _form = e?.form ?? MedicineForm.tablet;
     _price = TextEditingController(text: e == null ? '' : _plain(e.packPrice));
     _units = TextEditingController(text: e == null ? '' : '${e.unitsPerPack}');
+    _stock = TextEditingController(text: e?.stock == null ? '' : '${e!.stock}');
+  }
+
+  /// Pieces in stock from what was typed, or null when left empty.
+  int? _stockPieces(int unitsPerPack) {
+    final n = int.tryParse(_stock.text.trim());
+    if (n == null || n < 0) return null;
+    return _stockInPacks ? n * unitsPerPack : n;
   }
 
   String _plain(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
@@ -53,6 +63,7 @@ class _MedicineFormState extends State<_MedicineForm> {
     _name.dispose();
     _price.dispose();
     _units.dispose();
+    _stock.dispose();
     _priceFocus.dispose();
     _unitsFocus.dispose();
     super.dispose();
@@ -87,14 +98,28 @@ class _MedicineFormState extends State<_MedicineForm> {
     if (_nameError != null || _priceError != null) return;
     final price = parseAmount(_price.text)!;
     final units = _soldWhole && _units.text.trim().isEmpty ? 1 : _unitsValue;
+    final stock = _form == MedicineForm.service ? null : _stockPieces(units);
     Medicine saved;
     if (widget.existing != null) {
-      saved = widget.existing!.copyWith(name: _name.text.trim(), form: _form, packPrice: price, unitsPerPack: units);
+      saved = widget.existing!.copyWith(
+        name: _name.text.trim(),
+        form: _form,
+        packPrice: price,
+        unitsPerPack: units,
+        stock: stock,
+        clearStock: stock == null,
+      );
       store.updateMedicine(saved);
     } else {
-      saved = store.addMedicine(name: _name.text.trim(), form: _form, packPrice: price, unitsPerPack: units);
+      saved = store.addMedicine(name: _name.text.trim(), form: _form, packPrice: price, unitsPerPack: units, stock: stock);
     }
     Navigator.pop(context, saved);
+  }
+
+  String _stockHelper(int units, String unitWord) {
+    final pieces = _stockPieces(units);
+    if (pieces == null) return 'You get a warning when a bill needs more than is left.';
+    return _stockInPacks ? '= $pieces ${unitWord}s. Goes down by itself with each bill.' : 'Goes down by itself with each bill.';
   }
 
   @override
@@ -214,6 +239,34 @@ class _MedicineFormState extends State<_MedicineForm> {
                 ),
               ),
             ),
+            if (_form != MedicineForm.service) ...[
+              const SizedBox(height: 18),
+              LabeledField(
+                label: 'Stock left (optional)',
+                controller: _stock,
+                hint: 'Leave empty to skip',
+                keyboardType: TextInputType.number,
+                inputFormatters: wholeNumberInput,
+                helper: _stockHelper(units, unitWord),
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _save(),
+                onChanged: (_) => setState(() {}),
+              ),
+              if (units > 1) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    ChoicePill(label: 'In ${unitWord}s', selected: !_stockInPacks, onTap: () => setState(() => _stockInPacks = false)),
+                    const SizedBox(width: 8),
+                    ChoicePill(
+                      label: 'In ${_form.packWord}${_form.packWord.endsWith('x') ? 'es' : 's'}',
+                      selected: _stockInPacks,
+                      onTap: () => setState(() => _stockInPacks = true),
+                    ),
+                  ],
+                ),
+              ],
+            ],
             const SizedBox(height: 22),
             PrimaryButton(label: editing ? 'Save changes' : 'Save medicine', icon: Icons.check_rounded, onPressed: _save),
           ],

@@ -144,9 +144,15 @@ class AppStore extends ChangeNotifier {
     }
   }
 
+  /// Told about bills that just arrived from the clinic's other phones.
+  void Function(List<Bill> bills)? onNewRemoteBills;
+
   /// Takes in bills made, changed or deleted on other phones.
   void applyRemote(List<Map<String, dynamic>> changes, int cursor) {
     var list = List.of(bills);
+    // The first sync on a phone brings in old bills; only later ones are news.
+    final announce = lastSyncAt != null;
+    final arrived = <Bill>[];
     for (final c in changes) {
       final id = c['id'] as String?;
       if (id == null || pendingSync.contains(id)) continue; // this phone's newer change wins
@@ -165,6 +171,7 @@ class AppStore extends ChangeNotifier {
         list[at] = remote;
       } else {
         list.add(remote);
+        if (announce && DateTime.now().difference(remote.createdAt) < const Duration(days: 1)) arrived.add(remote);
       }
     }
     list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -173,6 +180,7 @@ class AppStore extends ChangeNotifier {
     lastSyncAt = DateTime.now();
     _bumpNextNumber();
     _changed(bills: true, settings: true, cloud: true);
+    if (arrived.isNotEmpty) onNewRemoteBills?.call(arrived);
   }
 
   void markSynced() {
@@ -233,13 +241,20 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Medicine addMedicine({required String name, required MedicineForm form, required double packPrice, required int unitsPerPack}) {
+  Medicine addMedicine({
+    required String name,
+    required MedicineForm form,
+    required double packPrice,
+    required int unitsPerPack,
+    int? stock,
+  }) {
     final m = Medicine(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       name: name.trim(),
       form: form,
       packPrice: packPrice,
       unitsPerPack: unitsPerPack < 1 ? 1 : unitsPerPack,
+      stock: stock,
     );
     medicines = [...medicines, m];
     _changed(medicines: true);
@@ -267,6 +282,45 @@ class AppStore extends ChangeNotifier {
   // ---------- the bill being made ----------
 
   int suggestedQuantity(Medicine m) => lastQuantity[m.id] ?? m.form.suggestedQty;
+
+  // ---------- stock ----------
+
+  /// Pieces of [m] already on the bill being made.
+  int quantityInDraft(String medicineId) => draft.lines.where((l) => l.medicineId == medicineId).fold(0, (s, l) => s + l.quantity);
+
+  /// How many would be left if [extra] more went on the bill, or null when the
+  /// medicine's stock is not tracked. When editing a bill, the pieces it
+  /// already took are counted back in.
+  int? stockAfter(Medicine m, int extra) {
+    if (!m.tracksStock) return null;
+    var available = m.stock!;
+    final editing = draft.editingBillId == null ? null : billById(draft.editingBillId!);
+    if (editing != null) {
+      available += editing.lines.where((l) => l.medicineId == m.id).fold(0, (s, l) => s + l.quantity);
+    }
+    return available - quantityInDraft(m.id) - extra;
+  }
+
+  /// Moves stock by the pieces in [lines]: -1 takes them out, +1 puts them back.
+  void _moveStock(Iterable<BillLine> lines, int sign) {
+    final change = <String, int>{};
+    for (final l in lines) {
+      change[l.medicineId] = (change[l.medicineId] ?? 0) + sign * l.quantity;
+    }
+    var touched = false;
+    medicines = [
+      for (final m in medicines)
+        if (m.tracksStock && change.containsKey(m.id))
+          (() {
+            touched = true;
+            final left = m.stock! + change[m.id]!;
+            return m.copyWith(stock: left < 0 ? 0 : left);
+          })()
+        else
+          m,
+    ];
+    if (touched) unawaited(_save(medicines: true));
+  }
 
   void addToDraft(Medicine m, int qty) {
     final i = draft.lines.indexWhere((l) => l.medicineId == m.id);
@@ -366,6 +420,8 @@ class AppStore extends ChangeNotifier {
         editedAt: DateTime.now(),
       );
       bills = [for (final b in bills) b.id == bill.id ? bill : b];
+      _moveStock(original.lines, 1);
+      _moveStock(bill.lines, -1);
     } else {
       bill = Bill(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -380,6 +436,7 @@ class AppStore extends ChangeNotifier {
       );
       settings.nextBillNumber += 1;
       bills = [bill, ...bills];
+      _moveStock(bill.lines, -1);
     }
     draft = DraftBill();
     _markForSync([bill.id]);
@@ -423,9 +480,11 @@ class AppStore extends ChangeNotifier {
   VoidCallback deleteBill(Bill bill) {
     final index = bills.indexWhere((b) => b.id == bill.id);
     bills = bills.where((b) => b.id != bill.id).toList();
+    _moveStock(bill.lines, 1);
     _markForSync([bill.id]);
-    _changed(bills: true);
+    _changed(bills: true, medicines: true);
     return () {
+      _moveStock(bill.lines, -1);
       final list = List.of(bills);
       list.insert(index.clamp(0, list.length), bill);
       bills = list;

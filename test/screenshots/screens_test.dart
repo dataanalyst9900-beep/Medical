@@ -50,6 +50,11 @@ Future<AppStore> _store({bool onboarded = true, bool medicines = true, bool hist
     s.address = 'Main Boulevard, Lahore';
     s.phone = '0300 1234567';
   });
+  // Some medicines track stock: Cetirizine is running low, Paracetamol has plenty.
+  for (final m in List.of(store.medicines)) {
+    if (m.name.startsWith('Cetirizine')) store.updateMedicine(m.copyWith(stock: 8));
+    if (m.name.startsWith('Paracetamol')) store.updateMedicine(m.copyWith(stock: 240));
+  }
   if (medicines && history) {
     final now = DateTime.now();
     final m = store.medicines;

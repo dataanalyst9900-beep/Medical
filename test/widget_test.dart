@@ -81,6 +81,46 @@ void main() {
       expect(store.draft.isEditing, isFalse);
     });
 
+    test('stock goes down with bills and comes back on delete', () async {
+      final store = await freshStore(samples: false);
+      final m = store.addMedicine(name: 'Panadol', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10, stock: 25);
+      expect(m.stockLabel(), '2 boxes + 5 tablets left');
+      store.addToDraft(m, 20);
+      expect(store.stockAfter(m, 10), -5); // more than is left: the app warns
+      final bill = store.generateBill();
+      expect(store.medicineById(m.id)!.stock, 5);
+      store.startEditing(bill);
+      expect(store.stockAfter(store.medicineById(m.id)!, 0), 5); // this bill's 20 counted back in, minus the 20 in the draft
+      store.setLineQuantity(m.id, 10);
+      store.generateBill();
+      expect(store.medicineById(m.id)!.stock, 15);
+      final undo = store.deleteBill(store.bills.first);
+      expect(store.medicineById(m.id)!.stock, 25);
+      undo();
+      expect(store.medicineById(m.id)!.stock, 15);
+    });
+
+    test('bills from other phones are announced, but not on the first sync', () async {
+      final store = await freshStore();
+      final heard = <int>[];
+      store.onNewRemoteBills = (b) => heard.addAll(b.map((x) => x.number));
+      Map<String, dynamic> remote(String id, int n) => {
+        'id': id,
+        'deleted': false,
+        'data': {
+          'id': id,
+          'number': n,
+          'createdAt': DateTime.now().toIso8601String(),
+          'lines': <Object>[],
+        },
+      };
+      store.applyRemote([remote('a', 2001)], 5); // first sync: old bills come in quietly
+      expect(heard, isEmpty);
+      store.applyRemote([remote('b', 2002), remote('a', 2001)], 7);
+      expect(heard, [2002]);
+      expect(store.settings.nextBillNumber, 2003);
+    });
+
     test('phone numbers become WhatsApp numbers', () {
       expect(whatsappNumber('0300 1234567'), '923001234567');
       expect(whatsappNumber('+92 300-1234567'), '923001234567');

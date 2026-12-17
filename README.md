@@ -27,6 +27,10 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
   (same bill number, marked as edited) and **payment screenshot** attachment.
 - **Bills** history by Today / This week / All, search by bill number, patient or medicine, and a
   filter for bills with payment screenshots.
+- **Stock (optional)**: a medicine can carry "stock left" (in pieces or boxes). It goes down with each bill
+  (and back on edit or delete), and billing more than is left shows a warning. Medicines without stock never warn.
+- **Payment photo** opens the camera first, with "choose a saved screenshot" as the second option.
+- **New bill notifications** on the other clinic phones when a bill arrives through sync.
 - **Medicines** catalogue with add, edit and delete. An empty catalogue shows one action,
   "Add your first medicine", plus a worked pricing example and sample medicines to try.
 - **Overview**: today's sales, last 7 days, this month, a simple week chart and most sold.

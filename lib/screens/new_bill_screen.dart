@@ -62,6 +62,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
     final store = StoreScope.read(context);
     final m = _selected!;
     final before = store.snapshotDraft();
+    final left = store.stockAfter(m, _qty);
     store.addToDraft(m, _qty);
     // "Generate Bill" appears where "Add to bill" was. Hold it for a moment so a
     // quick second tap cannot make the bill by mistake.
@@ -70,6 +71,17 @@ class _NewBillScreenState extends State<NewBillScreen> {
       if (mounted) setState(() => _guard = null);
     });
     setState(() => _selected = null);
+    if (left != null && left < 0) {
+      final had = left + _qty;
+      showToast(
+        context,
+        had <= 0 ? 'Added, but stock shows none left' : 'Added, but only ${m.stockLabel(had).replaceAll(' left', '')} were in stock',
+        icon: Icons.warning_amber_rounded,
+        onUndo: () => store.restoreDraft(before),
+        lift: _barLift,
+      );
+      return;
+    }
     showToast(context, m.isService ? 'Added to bill' : 'Medicine added', onUndo: () => store.restoreDraft(before), lift: _barLift);
   }
 
@@ -225,6 +237,7 @@ class _NewBillScreenState extends State<NewBillScreen> {
                                 child: _QuantityCard(
                                   medicine: selected,
                                   qty: _qty,
+                                  available: store.stockAfter(selected, 0),
                                   currency: store.currency,
                                   onMinus: _qty > 1 ? () => setState(() => _qty--) : null,
                                   onPlus: () => setState(() => _qty++),
@@ -433,6 +446,7 @@ class _QuantityCard extends StatelessWidget {
   const _QuantityCard({
     required this.medicine,
     required this.qty,
+    required this.available,
     required this.currency,
     required this.onMinus,
     required this.onPlus,
@@ -443,6 +457,9 @@ class _QuantityCard extends StatelessWidget {
 
   final Medicine medicine;
   final int qty;
+
+  /// Pieces in stock before this quantity, or null when stock is not tracked.
+  final int? available;
   final String currency;
   final VoidCallback? onMinus;
   final VoidCallback onPlus;
@@ -477,6 +494,7 @@ class _QuantityCard extends StatelessWidget {
                           : '${money(medicine.unitPrice, currency)} per ${medicine.unit}',
                       style: AppText.secondary.copyWith(fontSize: 14),
                     ),
+                    if (available != null) StockText(medicine: medicine, pieces: available),
                   ],
                 ),
               ),
@@ -538,6 +556,30 @@ class _QuantityCard extends StatelessWidget {
               ],
             ),
           ),
+          if (available != null && qty > available!) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(color: AppColors.dangerSoft, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: AppColors.danger, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        available! <= 0
+                            ? 'Stock shows none left'
+                            : 'Only ${medicine.stockLabel(available).replaceAll(' left', '')} in stock',
+                        style: AppText.bodyStrong.copyWith(color: AppColors.danger, fontSize: 14.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (!medicine.isService) ...[
             const SizedBox(height: 12),
             Padding(

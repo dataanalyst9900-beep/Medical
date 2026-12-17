@@ -33,8 +33,13 @@ class CloudSync with WidgetsBindingObserver {
     store.connectCloud = connect;
     store.addListener(_onStoreChanged);
     WidgetsBinding.instance.addObserver(this);
+    // Every 30 seconds while open; every 2 minutes while the app is in the
+    // background (as long as Android keeps it running), so new bill
+    // notifications still arrive.
+    var tick = 0;
     _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (_foreground) unawaited(sync());
+      tick++;
+      if (_foreground || tick % 4 == 0) unawaited(sync());
     });
     unawaited(sync());
   }

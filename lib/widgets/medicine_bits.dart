@@ -45,6 +45,7 @@ class MedicineRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              if (medicine.tracksStock) StockText(medicine: medicine),
             ],
           ),
         ),
@@ -107,6 +108,45 @@ class PricingExampleCard extends StatelessWidget {
           step('3', 'Patient buys 10 tablets', money(25, currency)),
           const SizedBox(height: 6),
           Text('You only type the box price once. Every bill is calculated for you.', style: AppText.secondary),
+        ],
+      ),
+    );
+  }
+}
+
+/// "48 tablets left", in amber when running low and red when none are left.
+class StockText extends StatelessWidget {
+  const StockText({super.key, required this.medicine, this.pieces});
+  final Medicine medicine;
+
+  /// Show this many instead of the saved stock (for example, after this bill).
+  final int? pieces;
+
+  static bool isLow(Medicine m, int pieces) => pieces <= (m.unitsPerPack > 1 ? m.unitsPerPack : 5);
+
+  @override
+  Widget build(BuildContext context) {
+    final n = pieces ?? medicine.stock ?? 0;
+    final color = n <= 0
+        ? AppColors.danger
+        : isLow(medicine, n)
+        ? AppColors.amber
+        : AppColors.muted;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(n <= 0 || isLow(medicine, n) ? Icons.warning_amber_rounded : Icons.inventory_2_outlined, size: 15, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              medicine.stockLabel(n),
+              style: AppText.secondary.copyWith(fontSize: 13.5, color: color, fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
