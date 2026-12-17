@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "com.alshamaim.billing"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // the notifications plugin needs 37; targetSdk stays as Flutter sets it
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
