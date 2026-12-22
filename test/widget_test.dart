@@ -1,6 +1,5 @@
 import 'package:clinic_billing/data/app_store.dart';
 import 'package:clinic_billing/data/clinic_catalog.dart';
-import 'package:clinic_billing/models/bill.dart';
 import 'package:clinic_billing/services/sales_report_pdf.dart';
 import 'package:clinic_billing/main.dart';
 import 'package:clinic_billing/models/medicine.dart';
