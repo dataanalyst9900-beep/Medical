@@ -63,4 +63,3 @@ void main() {
     expect(b.billById(first.id)?.lines.last.name, 'Ultrasound');
   });
 }
-

@@ -6,6 +6,7 @@
 //   GET  /api/bills?since=<seq>  bills changed after <seq>, oldest change first
 //   PUT  /photos/<name>          save a payment screenshot (JPEG, PNG or WebP, up to 8 MB)
 //   GET  /photos/<name>          read it back
+//   GET  /api/live               WebSocket: told the moment another phone saves a new bill
 //
 // Every request needs "Authorization: Bearer <clinic code>". The code is typed
 // into each phone once; it is not inside the app download.
@@ -43,13 +44,14 @@ async function setup(db) {
   ready = true;
 }
 
-async function saveBills(request, env) {
+async function saveBills(request, env, ctx) {
   const body = await request.json().catch(() => null);
   if (!body || !Array.isArray(body.bills) || body.bills.length > 200) {
     return new Response('Bad request', { status: 400 });
   }
   const db = env.DB;
   const renumbered = {};
+  const fresh = []; // bills this request created, for the live alerts
   for (const b of body.bills) {
     if (!b || typeof b.id !== 'string' || !ID.test(b.id)) continue;
     const deleted = b.deleted ? 1 : 0;
@@ -65,6 +67,19 @@ async function saveBills(request, env) {
         const top = await db.prepare('SELECT COALESCE(MAX(number), 0) AS n FROM bills').first();
         number = Math.max(top.n, number) + 1;
         renumbered[b.id] = number;
+      }
+    }
+    if (!deleted) {
+      const had = await db.prepare('SELECT 1 AS x FROM bills WHERE id = ?').bind(b.id).first();
+      if (!had) {
+        const a = b.alert && typeof b.alert === 'object' ? b.alert : {};
+        fresh.push({
+          id: b.id,
+          number: renumbered[b.id] ?? number,
+          total: Number(a.total) || 0,
+          patient: typeof a.patient === 'string' ? a.patient.slice(0, 80) : '',
+          items: Number.isInteger(a.items) ? a.items : 0,
+        });
       }
     }
     let stored = data;
@@ -87,7 +102,54 @@ async function saveBills(request, env) {
       .bind(b.id, number, deleted, stored, new Date().toISOString())
       .run();
   }
+  if (fresh.length) {
+    const from = (request.headers.get('X-Device') || '').slice(0, 64);
+    const room = env.LIVE.get(env.LIVE.idFromName('clinic'));
+    // Tell the other phones; never let this slow down or fail the save.
+    ctx.waitUntil(
+      room
+        .fetch('https://live/notify', { method: 'POST', body: JSON.stringify({ type: 'bills', from, bills: fresh }) })
+        .catch(() => {}),
+    );
+  }
   return Response.json({ ok: true, renumbered });
+}
+
+// One room for the clinic. Phones keep a WebSocket open here; when a bill is
+// saved, every phone hears about it at once. Hibernation keeps idle sockets free.
+export class ClinicRoom {
+  constructor(state) {
+    this.state = state;
+    // Keep-alive pings are answered without waking the room.
+    this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/notify') {
+      const msg = await request.text();
+      for (const ws of this.state.getWebSockets()) {
+        try {
+          ws.send(msg);
+        } catch {}
+      }
+      return new Response('ok');
+    }
+    if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
+    const pair = new WebSocketPair();
+    this.state.acceptWebSocket(pair[1]);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  webSocketMessage() {}
+
+  webSocketClose(ws, code) {
+    try {
+      ws.close(code === 1005 ? 1000 : code, 'bye');
+    } catch {}
+  }
+
+  webSocketError() {}
 }
 
 async function listBills(url, env) {
@@ -131,7 +193,7 @@ async function photos(request, env, key) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const auth = request.headers.get('Authorization') || '';
     if (!env.CLINIC_CODE || !same(auth, `Bearer ${env.CLINIC_CODE}`)) {
@@ -144,11 +206,15 @@ export default {
       return photos(request, env, photo[1]);
     }
 
-    if (url.pathname === '/api/ping') return Response.json({ ok: true });
+    if (url.pathname === '/api/ping') return Response.json({ ok: true, live: true });
+
+    if (url.pathname === '/api/live') {
+      return env.LIVE.get(env.LIVE.idFromName('clinic')).fetch(request);
+    }
 
     if (url.pathname === '/api/bills') {
       await setup(env.DB);
-      if (request.method === 'POST') return saveBills(request, env);
+      if (request.method === 'POST') return saveBills(request, env, ctx);
       if (request.method === 'GET') return listBills(url, env);
       return new Response('Method not allowed', { status: 405 });
     }

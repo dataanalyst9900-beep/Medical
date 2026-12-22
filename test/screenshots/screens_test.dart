@@ -52,14 +52,13 @@ Future<AppStore> _store({bool onboarded = true, bool medicines = true, bool hist
   });
   // Some medicines track stock: Cetirizine is running low, Paracetamol has plenty.
   for (final m in List.of(store.medicines)) {
-    if (m.name.startsWith('Cetirizine')) store.updateMedicine(m.copyWith(stock: 8));
-    if (m.name.startsWith('Paracetamol')) store.updateMedicine(m.copyWith(stock: 240));
+    if (m.name.startsWith('CETIRIZINE')) store.updateMedicine(m.copyWith(stock: 8));
+    if (m.name.startsWith('PARACETAMOL')) store.updateMedicine(m.copyWith(stock: 240));
   }
   if (medicines && history) {
     final now = DateTime.now();
     final m = store.medicines;
-    BillLine line(int i, int q) =>
-        BillLine(medicineId: m[i].id, name: m[i].name, unit: m[i].unit, quantity: q, unitPrice: m[i].unitPrice);
+    BillLine line(int i, int q) => BillLine(medicineId: m[i].id, name: m[i].name, unit: m[i].unit, quantity: q, unitPrice: m[i].unitPrice);
     Bill bill(int no, DateTime at, List<BillLine> lines, {String patient = '', double fee = 0}) =>
         Bill(id: 'b$no', number: no, createdAt: at, lines: lines, patientName: patient, doctorFee: fee);
     final today = DateTime(now.year, now.month, now.day, 9, 15);
@@ -79,7 +78,12 @@ Future<AppStore> _store({bool onboarded = true, bool medicines = true, bool hist
 void main() {
   setUpAll(() async {
     PackageInfo.setMockInitialValues(
-        appName: 'Al-Shamaim', packageName: 'com.alshamaim.billing', version: '1.0.0', buildNumber: '1', buildSignature: '');
+      appName: 'Al-Shamaim',
+      packageName: 'com.alshamaim.billing',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     await _loadFonts();
   });
 
@@ -146,13 +150,13 @@ void main() {
         await t.pump(const Duration(seconds: 6));
 
         final m = store.medicines;
-        store.addToDraft(m.firstWhere((x) => x.name.startsWith('Paracetamol')), 10);
-        store.addToDraft(m.firstWhere((x) => x.name.startsWith('Cough')), 1);
+        store.addToDraft(m.firstWhere((x) => x.name.startsWith('PARACETAMOL')), 10);
+        store.addToDraft(m.firstWhere((x) => x.name.startsWith('COUGH')), 1);
         await shot(t, '07_step1_items');
 
         await t.enterText(find.byType(TextField).first, 'Folic');
         await t.pumpAndSettle();
-        await t.tap(find.text('Add "Folic" as a new medicine'));
+        await t.tap(find.text('Add "FOLIC" as a new medicine'));
         await shot(t, '07b_step1_new_medicine');
         await t.tap(find.text('Cancel'));
         await t.enterText(find.byType(TextField).first, '');
@@ -217,7 +221,7 @@ void main() {
 
       testWidgets('15 bills and overview', (t) async {
         final store = await _store();
-        store.setUpdate(const UpdateInfo(version: '1.0.12', needsTap: true));
+        store.setUpdate(const UpdateInfo(version: '1.0.12'));
         await boot(t, store);
         await t.tap(find.text('Bills'));
         await shot(t, '15_bills');
@@ -235,7 +239,11 @@ void main() {
         await t.tap(find.text('Home'));
         await t.tap(find.byTooltip('Settings'));
         await shot(t, '18_settings');
-        await t.scrollUntilVisible(find.text('Backup & Restore'), 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.scrollUntilVisible(
+          find.text('Backup & Restore'),
+          200,
+          scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first,
+        );
         await t.pumpAndSettle();
         await t.tap(find.text('Backup & Restore'));
         await shot(t, '19_backup');

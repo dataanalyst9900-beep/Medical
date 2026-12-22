@@ -32,14 +32,21 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
 - **Stock (optional)**: a medicine can carry "stock left" (in pieces or boxes). It goes down with each bill
   (and back on edit or delete), and billing more than is left shows a warning. Medicines without stock never warn.
 - **Payment photo** opens the camera first, with "choose a saved screenshot" as the second option.
-- **New bill notifications** on the other clinic phones when a bill arrives through sync.
+- **New bill alerts, instantly**: a small Android service keeps one live connection (WebSocket) to the
+  clinic storage, so the doctor's phone shows "New bill #… · Rs …" the moment the accountant saves it,
+  even with the app closed. It shows a silent "Ready for new bill alerts" notification and can be
+  turned off per phone in Settings. The app asks for notification permission when it first opens.
+- **Stock warnings** on every change: adding, +, or typing a quantity past the stock marks the line
+  in amber, and Create bill asks before saving a bill that needs more than is left.
+- **Medicine names are always in capitals.**
 - **Medicines** catalogue with add, edit and delete. An empty catalogue shows one action,
   "Add your first medicine", plus a worked pricing example and sample medicines to try.
 - **Reports**: today's sales, last 7 days, this month, a simple week chart and most sold.
 - **Settings**: clinic name, phone and address printed on bills, money sign, update check.
 - **Backup & Restore** to one file the clinic can keep in Google Drive, WhatsApp or email,
   including payment screenshots, with a weekly reminder.
-- **Automatic updates** in the background, like Chrome (see below).
+- **Updates on your terms**: a small "New version available · Update" strip at the top of Home. Nothing
+  downloads until it is tapped; then it shows the download, installs, and the app opens again.
 - Safety: the bill in progress is saved as you go, destructive actions ask first, and removing or
   clearing anything offers **Undo**.
 
@@ -72,11 +79,12 @@ builds a signed APK and publishes it as a GitHub Release (`build-N`, version `1.
 `latest.json`. Download the APK for a first install from the
 [latest release](https://github.com/dataanalyst9900-beep/Medical/releases/latest/download/Al-Shamaim.apk).
 
-The app then keeps itself up to date ([`lib/services/update_service.dart`](lib/services/update_service.dart)):
-every 3 hours it reads `latest.json`, downloads a newer APK quietly, checks its SHA-256, and installs it the
-next time the app goes to the background. On Android 12+ this needs no tap after the first update; the very
-first time Android asks once to allow installs from the app and to confirm. On Android 11 and older, Android
-always shows a one-tap confirmation.
+The app looks for updates ([`lib/services/update_service.dart`](lib/services/update_service.dart)) when it
+opens, when it comes back to the screen and every 3 hours, by reading `latest.json`. A newer version shows a
+small strip at the top of Home. Nothing is downloaded until someone taps **Update**; then the APK downloads
+with a progress bar, its SHA-256 is checked, and Android installs it. The app closes for a few seconds and
+opens again on the new version (with a "tap to open" notification as a fallback). The very first time,
+Android asks once to allow installs from the app.
 
 The workflow needs two repository secrets: `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`
 (key alias `alshamaim`). Keep a safe copy of the key: updates signed with a different key are refused by phones.

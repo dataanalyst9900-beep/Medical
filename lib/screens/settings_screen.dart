@@ -68,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 30),
                 children: [
-                  if (store.update?.needsPerson == true) ...[UpdateCard(info: store.update!), const SizedBox(height: 20)],
+                  if (store.update != null) ...[UpdateBadge(info: store.update!), const SizedBox(height: 20)],
                   SectionLabel('CLINIC DETAILS · SHOWN ON BILLS'),
                   _Group(
                     children: [
@@ -155,6 +155,21 @@ class SettingsScreen extends StatelessWidget {
                         value: clinicSyncStatus(store),
                         onTap: () => showClinicSync(context),
                       ),
+                      if (store.cloudConnected)
+                        _Row(
+                          icon: Icons.notifications_active_rounded,
+                          title: 'New bill alerts',
+                          value: store.liveAlerts ? 'On' : 'Off',
+                          onTap: () {
+                            store.setLiveAlerts(!store.liveAlerts);
+                            showToast(
+                              context,
+                              store.liveAlerts
+                                  ? 'New bills from other phones will show as notifications'
+                                  : 'New bill alerts are off on this phone',
+                            );
+                          },
+                        ),
                       _Row(
                         icon: Icons.cloud_done_rounded,
                         title: 'Backup & Restore',
@@ -173,17 +188,14 @@ class SettingsScreen extends StatelessWidget {
                           icon: Icons.system_update_rounded,
                           title: 'Updates',
                           value: store.update != null
-                              ? 'Installing ${store.update!.version}'
+                              ? '${store.update!.version} available'
                               : snap.hasData
-                              ? 'Automatic · ${snap.data!.version}'
-                              : 'Automatic',
+                              ? 'Version ${snap.data!.version}'
+                              : 'Check now',
                           onTap: () async {
                             final found = await store.checkForUpdate?.call() ?? false;
                             if (!context.mounted) return;
-                            showToast(
-                              context,
-                              found ? 'Update downloaded. It installs when you leave the app.' : 'You have the latest version',
-                            );
+                            showToast(context, found ? 'A new version is ready. Tap Update at the top.' : 'You have the latest version');
                           },
                         ),
                       ),

@@ -89,14 +89,21 @@ class CloudSync with WidgetsBindingObserver {
       final payload = [
         for (final id in ids)
           if (store.billById(id) case final b?)
-            {'id': id, 'number': b.number, 'deleted': false, 'data': b.toJson()}
+            {
+              'id': id,
+              'number': b.number,
+              'deleted': false,
+              'data': b.toJson(),
+              // A short summary for the other phones' "new bill" notification.
+              'alert': {'total': b.total, 'patient': b.displayPatient, 'items': b.lines.length},
+            }
           else
             {'id': id, 'deleted': true},
       ];
       final res = await _http
           .post(
             _uri('/api/bills'),
-            headers: {...CloudConfig.headers, 'Content-Type': 'application/json'},
+            headers: {...CloudConfig.headers, 'Content-Type': 'application/json', 'X-Device': store.deviceId},
             body: jsonEncode({'bills': payload}),
           )
           .timeout(const Duration(seconds: 30));

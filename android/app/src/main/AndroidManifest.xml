@@ -1,6 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Used to download app updates. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- New bill alerts: a small service keeps a live connection to the clinic storage. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app install its own updates. Android 12+ allows them without a prompt. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -41,6 +47,14 @@
                 android:resource="@xml/bill_paths" />
         </provider>
         <receiver android:name=".InstallResultReceiver" android:exported="false" />
+        <!-- Do not rename: the flutter_foreground_task plugin starts this service. -->
+        <service
+            android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
+            android:foregroundServiceType="remoteMessaging"
+            android:exported="false" />
+        <meta-data
+            android:name="com.alshamaim.billing.STAT_ICON"
+            android:resource="@drawable/ic_stat_bill" />
         <receiver android:name=".UpdatedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

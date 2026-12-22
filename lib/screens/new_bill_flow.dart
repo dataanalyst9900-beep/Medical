@@ -67,6 +67,19 @@ class _NewBillFlowState extends State<NewBillFlow> {
     final store = StoreScope.read(context);
     if (store.draft.isEmpty) return;
     FocusManager.instance.primaryFocus?.unfocus();
+    final short = store.stockShortages();
+    if (short.isNotEmpty) {
+      final names = [for (final e in short.entries) '${store.medicineById(e.key)?.name ?? ''}: ${e.value.toLowerCase()}'];
+      final ok = await confirmAction(
+        context,
+        title: 'Not enough stock',
+        message: '${names.join('\n')}\n\nCreate the bill anyway?',
+        confirmLabel: 'Create anyway',
+        destructive: false,
+        icon: Icons.warning_amber_rounded,
+      );
+      if (!ok || !mounted) return;
+    }
     ScaffoldMessenger.of(context).clearSnackBars();
     final bill = store.generateBill();
     await Navigator.of(context).pushReplacement(
@@ -432,6 +445,27 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
     }
   }
 
+  /// Changes a line's quantity and warns the moment it goes past the stock.
+  void _setQty(BillLine line, int quantity) {
+    final store = StoreScope.read(context);
+    final m = store.medicineById(line.medicineId);
+    final wasShort = store.stockShortages().containsKey(line.medicineId);
+    final before = store.snapshotDraft();
+    store.setLineQuantity(line.medicineId, quantity);
+    if (m == null || wasShort) return;
+    final msg = store.stockShortages()[m.id];
+    if (msg != null) {
+      HapticFeedback.mediumImpact();
+      showToast(
+        context,
+        '${m.name}: ${msg.toLowerCase()}',
+        icon: Icons.warning_amber_rounded,
+        onUndo: () => store.restoreDraft(before),
+        lift: 150,
+      );
+    }
+  }
+
   Future<int?> _askQuantity(BillLine line) {
     final c = TextEditingController(text: '${line.quantity}');
     return showDialog<int>(
@@ -492,6 +526,7 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
     final query = _search.text.trim();
     final results = query.isEmpty ? const <Medicine>[] : store.searchMedicines(query).take(6).toList();
     final showDrop = query.isNotEmpty;
+    final shortages = store.stockShortages();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSpace.page, 10, AppSpace.page, 24),
@@ -554,17 +589,19 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
                     onMinus: () {
                       final l = lines[i];
                       if (l.quantity > 1) {
-                        store.setLineQuantity(l.medicineId, l.quantity - 1);
+                        _setQty(l, l.quantity - 1);
                       } else {
                         final before = store.snapshotDraft();
                         store.removeLine(l.medicineId);
                         showToast(context, '${l.name} removed', onUndo: () => store.restoreDraft(before), lift: 150);
                       }
                     },
-                    onPlus: () => store.setLineQuantity(lines[i].medicineId, lines[i].quantity + 1),
+                    stockWarning: shortages[lines[i].medicineId],
+                    onPlus: () => _setQty(lines[i], lines[i].quantity + 1),
                     onEdit: () async {
-                      final v = await _askQuantity(lines[i]);
-                      if (v != null) store.setLineQuantity(lines[i].medicineId, v);
+                      final line = lines[i];
+                      final v = await _askQuantity(line);
+                      if (v != null && mounted) _setQty(line, v);
                     },
                   ),
                   if (i < lines.length - 1) const Divider(height: 1, indent: 14, endIndent: 14, color: AppColors.line),
@@ -596,7 +633,7 @@ class _SearchField extends StatelessWidget {
       focusNode: focusNode,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
-      textCapitalization: TextCapitalization.words,
+      textCapitalization: TextCapitalization.characters,
       style: AppText.body.copyWith(fontSize: 17, fontWeight: FontWeight.w600),
       decoration: InputDecoration(
         hintText: 'Search medicine by name...',
@@ -733,7 +770,7 @@ class _DropdownState extends State<_Dropdown> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'Add "${widget.query}" as a new medicine',
+                                  'Add "${widget.query.toUpperCase()}" as a new medicine',
                                   style: AppText.bodyStrong.copyWith(color: AppColors.tealDark, fontSize: 15.5),
                                 ),
                               ),
@@ -746,7 +783,7 @@ class _DropdownState extends State<_Dropdown> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('New medicine: ${widget.query}', style: AppText.bodyStrong),
+                            Text('New medicine: ${widget.query.toUpperCase()}', style: AppText.bodyStrong),
                             const SizedBox(height: 10),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -922,8 +959,10 @@ class _LineRow extends StatelessWidget {
     required this.onPlus,
     required this.onEdit,
     this.highlight = false,
+    this.stockWarning,
   });
 
+  final String? stockWarning;
   final BillLine line;
   final String currency;
   final VoidCallback onMinus;
@@ -935,7 +974,11 @@ class _LineRow extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedContainer(
     duration: const Duration(milliseconds: 500),
     curve: Curves.easeOut,
-    color: highlight ? AppColors.tealSofter : Colors.transparent,
+    color: highlight
+        ? AppColors.tealSofter
+        : stockWarning != null
+        ? AppColors.amberSoft
+        : Colors.transparent,
     padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
     child: Row(
       children: [
@@ -953,6 +996,24 @@ class _LineRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
+              if (stockWarning != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, size: 15, color: AppColors.amber),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          stockWarning!,
+                          style: AppText.secondary.copyWith(fontSize: 13, color: AppColors.amber, fontWeight: FontWeight.w700),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),

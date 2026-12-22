@@ -12,12 +12,14 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/app_store.dart';
 
-/// Keeps the app up to date by itself, the way Chrome does.
+/// Tells the clinic when a new version is out, and installs it only when the
+/// person taps Update.
 ///
-/// Every few hours it reads `latest.json` from the newest GitHub Release
-/// of this repo, downloads a newer APK quietly, checks it, and installs it the next
-/// time the app is in the background. On Android 12+ that needs no tap after
-/// the very first update. Bills in progress are saved, so nothing is lost.
+/// It reads `latest.json` from the newest GitHub Release when the app opens,
+/// when it comes back to the screen, and every few hours. A newer version shows
+/// a small badge at the top of Home. Tapping it downloads the APK (with a
+/// progress bar), checks it, and hands it to Android, which closes the app for
+/// a few seconds and opens it again on the new version.
 class Updater with WidgetsBindingObserver {
   Updater(this.store);
 
@@ -30,15 +32,18 @@ class Updater with WidgetsBindingObserver {
 
   final AppStore store;
   Timer? _timer;
-  String? _readyApk;
-  bool _busy = false;
-  bool _inBackground = false;
+  Map<String, dynamic>? _feed;
+  bool _checking = false;
+  bool _installing = false;
+  bool _waitingForPermission = false;
+  DateTime _lastCheck = DateTime(2000);
 
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
   void start() {
     if (!supported || feedUrl.isEmpty) return;
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_cleanAll());
     unawaited(check());
     _timer = Timer.periodic(_checkEvery, (_) => check());
   }
@@ -50,94 +55,118 @@ class Updater with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      _inBackground = true;
-      unawaited(_install(quietOnly: true));
-    } else if (state == AppLifecycleState.resumed) {
-      _inBackground = false;
-      // Coming back from "Install unknown apps" settings: try again.
-      if (store.update?.needsPermission == true) unawaited(_refreshPermission());
+    if (state != AppLifecycleState.resumed) return;
+    if (_waitingForPermission) {
+      // Back from "Install unknown apps": carry on with the update by itself.
+      _waitingForPermission = false;
+      unawaited(installNow());
+    } else if (DateTime.now().difference(_lastCheck) > const Duration(minutes: 30)) {
+      unawaited(check());
     }
   }
 
-  /// Checks for an update now. Returns true when one was found.
+  /// Looks for a newer version. Returns true when one is available.
   Future<bool> check() async {
-    if (!supported || _busy) return false;
-    _busy = true;
+    if (!supported || _checking) return store.update != null;
+    _checking = true;
+    _lastCheck = DateTime.now();
     try {
       final info = await PackageInfo.fromPlatform();
       final current = int.tryParse(info.buildNumber) ?? 0;
       final res = await http
           .get(Uri.parse('$feedUrl?t=${DateTime.now().millisecondsSinceEpoch ~/ 60000}'))
           .timeout(const Duration(seconds: 15));
-      if (res.statusCode != 200) return false;
+      if (res.statusCode != 200) return store.update != null;
       final feed = jsonDecode(res.body) as Map<String, dynamic>;
       final build = (feed['build'] as num).toInt();
-      final dir = Directory('${(await getApplicationSupportDirectory()).path}/updates');
-      await dir.create(recursive: true);
-      await _cleanOld(dir, current);
       if (build <= current) {
+        _feed = null;
         store.setUpdate(null);
         return false;
       }
+      final version = feed['version'] as String? ?? '$build';
+      _feed = feed;
+      if (store.update?.version != version) {
+        store.setUpdate(UpdateInfo(version: version, notes: feed['notes'] as String? ?? ''));
+      }
+      return true;
+    } catch (_) {
+      return store.update != null; // offline: try again later
+    } finally {
+      _checking = false;
+    }
+  }
+
+  /// The person tapped Update.
+  Future<void> installNow() async {
+    if (_installing) return;
+    final feed = _feed;
+    final u = store.update;
+    if (feed == null || u == null) return;
+    _installing = true;
+    try {
+      final can = await _channel.invokeMethod<bool>('canInstall') ?? false;
+      if (!can) {
+        // One time only: Android must allow this app to install updates.
+        store.setUpdate(u.copyWith(needsPermission: true, failed: false));
+        _waitingForPermission = true;
+        await _channel.invokeMethod('openInstallSettings');
+        return;
+      }
+      store.setUpdate(u.copyWith(needsPermission: false, progress: 0, failed: false));
+      final build = (feed['build'] as num).toInt();
+      final dir = Directory('${(await getApplicationSupportDirectory()).path}/updates');
+      await dir.create(recursive: true);
       final apk = File('${dir.path}/update-$build.apk');
       final sha = (feed['sha256'] as String?)?.toLowerCase();
       if (!await apk.exists() || (sha != null && !await _matches(apk, sha))) {
-        await _download(Uri.parse(feed['apk'] as String), apk);
+        await _download(Uri.parse(feed['apk'] as String), apk, (p) => store.setUpdate(store.update?.copyWith(progress: p)));
         if (sha != null && !await _matches(apk, sha)) {
           await apk.delete();
-          return false; // damaged download; try again at the next check
+          throw const FileSystemException('damaged download');
         }
       }
-      _readyApk = apk.path;
-      store.setUpdate(UpdateInfo(version: feed['version'] as String? ?? '$build', notes: feed['notes'] as String? ?? ''));
-      if (_inBackground) await _install(quietOnly: true);
-      await _refreshPermission();
-      return true;
+      store.setUpdate(store.update?.copyWith(clearProgress: true, installing: true));
+      await _channel.invokeMethod('install', {'path': apk.path, 'version': u.version});
+      // Android now closes the app and opens the new version. If it shows its
+      // own "Update" question instead and the person says no, offer it again.
+      unawaited(
+        Future<void>.delayed(const Duration(seconds: 45), () {
+          if (store.update?.installing == true) store.setUpdate(store.update?.copyWith(installing: false));
+        }),
+      );
     } catch (_) {
-      return false; // offline or feed not published yet: stay quiet
+      store.setUpdate(store.update?.copyWith(clearProgress: true, installing: false, failed: true));
     } finally {
-      _busy = false;
+      _installing = false;
     }
   }
 
-  /// The person tapped "Update now" or "Allow updates".
-  Future<void> installNow() async {
-    if (store.update?.needsPermission == true) {
-      await _channel.invokeMethod('openInstallSettings');
-      return;
-    }
-    await _install(quietOnly: false);
-  }
-
-  Future<void> _refreshPermission() async {
-    final u = store.update;
-    if (u == null || _readyApk == null) return;
-    final can = await _channel.invokeMethod<bool>('canInstall') ?? false;
-    final silent = await _channel.invokeMethod<bool>('canInstallSilently') ?? false;
-    store.setUpdate(u.copyWith(needsPermission: !can, needsTap: can && !silent));
-  }
-
-  Future<void> _install({required bool quietOnly}) async {
-    final apk = _readyApk;
-    if (apk == null || !await File(apk).exists()) return;
-    final can = await _channel.invokeMethod<bool>('canInstall') ?? false;
-    final silent = await _channel.invokeMethod<bool>('canInstallSilently') ?? false;
-    if (!can || (quietOnly && !silent)) {
-      await _refreshPermission(); // shows a small card asking for the one-time step
-      return;
-    }
-    await _channel.invokeMethod('install', {'path': apk, 'reopen': !quietOnly});
-  }
-
-  Future<void> _download(Uri url, File target) async {
+  Future<void> _download(Uri url, File target, void Function(double) onProgress) async {
     final part = File('${target.path}.part');
     final client = http.Client();
     try {
       final res = await client.send(http.Request('GET', url)).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) throw HttpException('status ${res.statusCode}');
+      final total = res.contentLength ?? 0;
       final sink = part.openWrite();
-      await res.stream.pipe(sink);
+      var got = 0;
+      var shown = -1;
+      try {
+        await for (final chunk in res.stream.timeout(const Duration(seconds: 60))) {
+          sink.add(chunk);
+          got += chunk.length;
+          if (total > 0) {
+            final pct = (got * 100 ~/ total).clamp(0, 100);
+            if (pct != shown) {
+              shown = pct;
+              onProgress(pct / 100);
+            }
+          }
+        }
+      } finally {
+        await sink.close();
+      }
       await part.rename(target.path);
     } finally {
       client.close();
@@ -146,12 +175,17 @@ class Updater with WidgetsBindingObserver {
 
   Future<bool> _matches(File f, String sha) async => (await sha256.bind(f.openRead()).first).toString() == sha;
 
-  Future<void> _cleanOld(Directory dir, int current) async {
-    await for (final e in dir.list()) {
-      final m = RegExp(r'update-(\d+)\.apk').firstMatch(e.path);
-      if (e.path.endsWith('.part') || (m != null && int.parse(m.group(1)!) <= current)) {
-        await e.delete();
+  /// Old downloads are not needed once the app is on a newer version.
+  Future<void> _cleanAll() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final current = int.tryParse(info.buildNumber) ?? 0;
+      final dir = Directory('${(await getApplicationSupportDirectory()).path}/updates');
+      if (!await dir.exists()) return;
+      await for (final e in dir.list()) {
+        final m = RegExp(r'update-(\d+)\.apk').firstMatch(e.path);
+        if (e.path.endsWith('.part') || (m != null && int.parse(m.group(1)!) <= current)) await e.delete();
       }
-    }
+    } catch (_) {}
   }
 }

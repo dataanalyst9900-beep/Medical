@@ -12,6 +12,9 @@ class CloudConfig {
   static bool get available => baseUrl.isNotEmpty;
   static bool get connected => available && code.isNotEmpty;
   static Map<String, String> headersFor(String code) => {'Authorization': 'Bearer $code'};
+
+  /// Where the phones listen for new bills (a WebSocket).
+  static Uri get liveUri => Uri.parse('${baseUrl.replaceFirst(RegExp('^http'), 'ws')}/api/live');
   static Map<String, String> get headers => headersFor(code);
   static String photoUrl(String key) => '$baseUrl/photos/$key';
 }

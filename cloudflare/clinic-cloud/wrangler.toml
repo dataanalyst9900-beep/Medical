@@ -14,3 +14,12 @@ bucket_name = "medicalbilling"
 binding = "DB"
 database_name = "alshamaim-bills"
 database_id = "SET_BY_DEPLOY"  # filled in by .github/workflows/cloudflare.yml
+
+# Live alerts: one Durable Object holds every phone's WebSocket.
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "ClinicRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ClinicRoom"]

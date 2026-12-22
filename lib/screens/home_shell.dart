@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_store.dart';
+import '../services/live_alerts.dart';
 import 'bills_screen.dart';
 import 'medicines_screen.dart';
 import 'home_screen.dart';
@@ -20,6 +21,16 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   late int _tab = widget.initialTab;
   ValueNotifier<int>? _requests;
+
+  @override
+  void initState() {
+    super.initState();
+    // First thing on the home screen: ask for notifications and start the
+    // new-bill alerts (both only do something on Android).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) LiveAlerts.setUp(StoreScope.read(context));
+    });
+  }
 
   @override
   void didChangeDependencies() {

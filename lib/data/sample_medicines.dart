@@ -5,7 +5,7 @@ import '../models/medicine.dart';
 List<Medicine> sampleMedicines() {
   var i = 0;
   Medicine m(String name, MedicineForm form, double packPrice, int units) =>
-      Medicine(id: 'sample-${i++}', name: name, form: form, packPrice: packPrice, unitsPerPack: units);
+      Medicine(id: 'sample-${i++}', name: name.toUpperCase(), form: form, packPrice: packPrice, unitsPerPack: units);
   return [
     m('Paracetamol 500 mg', MedicineForm.tablet, 250, 100),
     m('Amoxicillin 250 mg', MedicineForm.capsule, 360, 20),

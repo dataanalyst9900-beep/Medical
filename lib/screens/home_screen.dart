@@ -72,10 +72,16 @@ class HomeScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            if (store.update?.needsPerson == true && !store.updateDismissed) ...[
-              UpdateCard(info: store.update!, onLater: store.dismissUpdate),
-              const SizedBox(height: 14),
-            ],
+            AnimatedSize(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              child: store.update == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: UpdateBadge(info: store.update!),
+                    ),
+            ),
             _TodayCard(
               count: todayBills.length,
               total: money(todayTotal, c),

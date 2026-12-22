@@ -21,6 +21,7 @@ class BillAlerts {
     priority: Priority.high,
     color: Color(0xFF0B7A6D),
     groupKey: 'new_bills',
+    onlyAlertOnce: true, // the same bill seen twice (live and by sync) alerts once
   );
 
   static bool get _supported => !kIsWeb && Platform.isAndroid;
@@ -40,6 +41,25 @@ class BillAlerts {
     if (!_ready) return;
     try {
       await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
+    } catch (_) {}
+  }
+
+  /// A new bill from the live connection, before the full bill has synced.
+  static Future<void> showSummary({
+    required int number,
+    required double total,
+    required String patient,
+    required int items,
+    required String currency,
+  }) async {
+    if (!_ready || number <= 0) return;
+    try {
+      await _plugin.show(
+        id: number,
+        title: total > 0 ? 'New bill #$number · ${money(total, currency)}' : 'New bill #$number',
+        body: [if (patient.isNotEmpty) patient, if (items > 0) '$items ${plural('item', items)}'].join(' · '),
+        notificationDetails: const NotificationDetails(android: _channel),
+      );
     } catch (_) {}
   }
 

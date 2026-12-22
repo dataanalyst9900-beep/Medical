@@ -150,7 +150,7 @@ class _MedicineFormState extends State<_MedicineForm> {
               autofocus: !editing && widget.initialName.isEmpty,
               errorText: _triedSave ? _nameError : null,
               textInputAction: TextInputAction.next,
-              textCapitalization: TextCapitalization.words,
+              textCapitalization: TextCapitalization.characters,
               onSubmitted: (_) => _priceFocus.requestFocus(),
               onChanged: (_) => setState(() {
                 if (_triedSave) _validate(store);

@@ -5,7 +5,6 @@ import '../data/app_store.dart';
 import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
-import '../widgets/update_card.dart';
 import 'backup_screen.dart';
 import 'settings_screen.dart';
 
@@ -61,10 +60,6 @@ class OverviewScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(AppSpace.page, 4, AppSpace.page, 24),
             children: [
-              if (store.update?.needsPerson == true && !store.updateDismissed) ...[
-                UpdateCard(info: store.update!, onLater: store.dismissUpdate),
-                const SizedBox(height: 14),
-              ],
               AppCard(
                 padding: const EdgeInsets.all(20),
                 child: Column(

@@ -81,6 +81,20 @@ void main() {
       expect(store.draft.isEditing, isFalse);
     });
 
+    test('a bill asking for more than the stock is flagged, however the quantity was raised', () async {
+      final store = await freshStore(samples: false);
+      final m = store.addMedicine(name: 'panadol', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10, stock: 5);
+      final untracked = store.addMedicine(name: 'Brufen', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10);
+      expect(m.name, 'PANADOL'); // names are always in capitals
+      store.addToDraft(m, 3);
+      store.addToDraft(untracked, 500);
+      expect(store.stockShortages(), isEmpty);
+      store.setLineQuantity(m.id, 8); // raised with + or by typing
+      expect(store.stockShortages(), {m.id: 'Only 5 tablets in stock'});
+      store.setLineQuantity(m.id, 5);
+      expect(store.stockShortages(), isEmpty);
+    });
+
     test('stock goes down with bills and comes back on delete', () async {
       final store = await freshStore(samples: false);
       final m = store.addMedicine(name: 'Panadol', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10, stock: 25);
@@ -107,12 +121,7 @@ void main() {
       Map<String, dynamic> remote(String id, int n) => {
         'id': id,
         'deleted': false,
-        'data': {
-          'id': id,
-          'number': n,
-          'createdAt': DateTime.now().toIso8601String(),
-          'lines': <Object>[],
-        },
+        'data': {'id': id, 'number': n, 'createdAt': DateTime.now().toIso8601String(), 'lines': <Object>[]},
       };
       store.applyRemote([remote('a', 2001)], 5); // first sync: old bills come in quietly
       expect(heard, isEmpty);
@@ -170,10 +179,10 @@ void main() {
     // Step 1: the drop-down shows matches; Add puts it straight on the bill.
     await tester.enterText(find.byType(TextField).first, 'para');
     await tester.pumpAndSettle();
-    expect(find.text('Paracetamol 500 mg'), findsOneWidget);
+    expect(find.text('PARACETAMOL 500 MG'), findsOneWidget);
     await tester.tap(find.text('Add').first);
     await tester.pumpAndSettle();
-    expect(store.draft.lines.single.name, 'Paracetamol 500 mg');
+    expect(store.draft.lines.single.name, 'PARACETAMOL 500 MG');
     await tester.tap(find.byTooltip('One more'));
     await tester.pumpAndSettle();
     expect(store.draft.lines.single.quantity, 11);
@@ -181,7 +190,7 @@ void main() {
     // A medicine that is not in the list can be saved and added right there.
     await tester.enterText(find.byType(TextField).first, 'Folic Acid');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add "Folic Acid" as a new medicine'));
+    await tester.tap(find.text('Add "FOLIC ACID" as a new medicine'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '300');
     await tester.enterText(find.byType(TextField).at(2), '30');
@@ -189,7 +198,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save & add'));
     await tester.pumpAndSettle();
-    expect(store.draft.lines.last.name, 'Folic Acid');
+    expect(store.draft.lines.last.name, 'FOLIC ACID');
     expect(store.draft.lines.last.unitPrice, 10);
 
     // Step 2: doctor's fee.

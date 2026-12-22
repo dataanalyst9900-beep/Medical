@@ -34,9 +34,11 @@ class MainActivity : FlutterActivity() {
                         result.error("bad_args", "path missing", null)
                     } else {
                         try {
-                            // Reopen the app after updating only when the person started the update.
+                            // The person tapped Update: open the app again once Android has installed it.
                             getSharedPreferences("updater", MODE_PRIVATE).edit()
-                                .putBoolean("reopen_after_update", call.argument<Boolean>("reopen") == true).apply()
+                                .putBoolean("reopen_after_update", true)
+                                .putString("update_version", call.argument<String>("version") ?: "")
+                                .apply()
                             UpdateInstaller.install(this, path)
                             result.success(null)
                         } catch (e: Exception) {

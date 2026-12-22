@@ -11,6 +11,7 @@ import 'screens/welcome_screen.dart';
 import 'services/cloud_photos.dart';
 import 'services/bill_alerts.dart';
 import 'services/cloud_sync.dart';
+import 'services/live_alerts.dart';
 import 'services/update_service.dart';
 import 'theme/app_theme.dart';
 
@@ -26,6 +27,7 @@ Future<void> main() async {
   );
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs);
+  LiveAlerts.init();
   final updater = Updater(store);
   store.installUpdate = updater.installNow;
   store.checkForUpdate = updater.check;
@@ -34,8 +36,9 @@ Future<void> main() async {
   CloudPhotos(store).start();
   CloudSync(store).start();
   await BillAlerts.init();
-  store.onNewRemoteBills = (bills) => BillAlerts.showNewBills(bills, store.currency);
-  if (store.cloudConnected) unawaited(BillAlerts.askPermission());
+  // The live service already alerted about these the moment they were made.
+  store.onNewRemoteBills = (bills) => LiveAlerts.active ? null : BillAlerts.showNewBills(bills, store.currency);
+  store.onLiveAlertsChanged = (_) => LiveAlerts.setUp(store);
 }
 
 class ClinicBillingApp extends StatelessWidget {

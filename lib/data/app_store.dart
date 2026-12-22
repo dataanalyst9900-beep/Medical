@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -23,6 +24,29 @@ class AppStore extends ChangeNotifier {
   static const _kDraft = 'draft.v1';
   static const _kLastQty = 'lastQty.v1';
   static const _kCloud = 'cloud.v1';
+  static const _kDevice = 'device.v1';
+  static const _kLiveAlerts = 'liveAlerts.v1';
+
+  /// Tells this phone apart from the clinic's other phones, so it is not
+  /// alerted about the bills it made itself.
+  late final String deviceId = _prefs.getString(_kDevice) ?? _newDeviceId();
+
+  String _newDeviceId() {
+    final r = Random.secure();
+    final id = List.generate(16, (_) => r.nextInt(16).toRadixString(16)).join();
+    unawaited(_prefs.setString(_kDevice, id));
+    return id;
+  }
+
+  /// "New bill alerts": keeps a quiet connection open so other phones' bills
+  /// show as notifications the moment they are made, even with the app closed.
+  bool get liveAlerts => _prefs.getBool(_kLiveAlerts) ?? true;
+  void Function(bool on)? onLiveAlertsChanged;
+  void setLiveAlerts(bool on) {
+    unawaited(_prefs.setBool(_kLiveAlerts, on));
+    onLiveAlertsChanged?.call(on);
+    notifyListeners();
+  }
 
   List<Medicine> medicines = [];
   List<Bill> bills = []; // newest first
@@ -36,7 +60,6 @@ class AppStore extends ChangeNotifier {
   /// Lets screens ask the updater to install or check now.
   Future<void> Function()? installUpdate;
   Future<bool> Function()? checkForUpdate;
-  bool updateDismissed = false;
 
   String get currency => settings.currency;
 
@@ -47,6 +70,11 @@ class AppStore extends ChangeNotifier {
       final m = _prefs.getString(_kMedicines);
       if (m != null) {
         medicines = (jsonDecode(m) as List).map((e) => Medicine.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+        // Medicine names are always in capitals (older versions kept them as typed).
+        if (medicines.any((x) => x.name != x.name.toUpperCase())) {
+          medicines = [for (final x in medicines) x.copyWith(name: x.name.toUpperCase())];
+          unawaited(_save(medicines: true));
+        }
       }
       final b = _prefs.getString(_kBills);
       if (b != null) {
@@ -250,7 +278,7 @@ class AppStore extends ChangeNotifier {
   }) {
     final m = Medicine(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: name.trim(),
+      name: name.trim().toUpperCase(),
       form: form,
       packPrice: packPrice,
       unitsPerPack: unitsPerPack < 1 ? 1 : unitsPerPack,
@@ -262,6 +290,7 @@ class AppStore extends ChangeNotifier {
   }
 
   void updateMedicine(Medicine m) {
+    if (m.name != m.name.toUpperCase()) m = m.copyWith(name: m.name.toUpperCase());
     medicines = [for (final x in medicines) x.id == m.id ? m : x];
     _changed(medicines: true);
   }
@@ -291,6 +320,22 @@ class AppStore extends ChangeNotifier {
   /// How many would be left if [extra] more went on the bill, or null when the
   /// medicine's stock is not tracked. When editing a bill, the pieces it
   /// already took are counted back in.
+  /// What this bill needs of a medicine beyond its stock: a short message for
+  /// each line that asks for more than is left, or none when all is fine.
+  /// Medicines without a stock count never appear here.
+  Map<String, String> stockShortages() {
+    final out = <String, String>{};
+    for (final l in draft.lines) {
+      final m = medicineById(l.medicineId);
+      if (m == null) continue;
+      final left = stockAfter(m, 0);
+      if (left == null || left >= 0) continue;
+      final had = left + quantityInDraft(m.id);
+      out[m.id] = had <= 0 ? 'Out of stock' : 'Only ${m.stockLabel(had).replaceAll(' left', '')} in stock';
+    }
+    return out;
+  }
+
   int? stockAfter(Medicine m, int extra) {
     if (!m.tracksStock) return null;
     var available = m.stock!;
@@ -553,29 +598,43 @@ class AppStore extends ChangeNotifier {
     update = info;
     notifyListeners();
   }
-
-  void dismissUpdate() {
-    updateDismissed = true;
-    notifyListeners();
-  }
 }
 
-/// A downloaded update. It installs by itself; the two flags are only set when
-/// Android needs the person once (first update, or older Android versions).
+/// A newer version on the release page. Nothing is downloaded or installed
+/// until the person taps Update.
 class UpdateInfo {
-  const UpdateInfo({required this.version, this.notes = '', this.needsPermission = false, this.needsTap = false});
+  const UpdateInfo({
+    required this.version,
+    this.notes = '',
+    this.needsPermission = false,
+    this.progress,
+    this.installing = false,
+    this.failed = false,
+  });
   final String version;
   final String notes;
+
+  /// Android's "Install unknown apps" switch is off for this app.
   final bool needsPermission;
-  final bool needsTap;
 
-  bool get needsPerson => needsPermission || needsTap;
+  /// 0..1 while the new version downloads; null otherwise.
+  final double? progress;
 
-  UpdateInfo copyWith({bool? needsPermission, bool? needsTap}) => UpdateInfo(
+  /// Handed to Android; the app closes and opens again in a few seconds.
+  final bool installing;
+
+  /// The last try did not finish (no internet, or Android said no).
+  final bool failed;
+
+  bool get busy => progress != null || installing;
+
+  UpdateInfo copyWith({bool? needsPermission, double? progress, bool clearProgress = false, bool? installing, bool? failed}) => UpdateInfo(
     version: version,
     notes: notes,
     needsPermission: needsPermission ?? this.needsPermission,
-    needsTap: needsTap ?? this.needsTap,
+    progress: clearProgress ? null : (progress ?? this.progress),
+    installing: installing ?? this.installing,
+    failed: failed ?? this.failed,
   );
 }
 

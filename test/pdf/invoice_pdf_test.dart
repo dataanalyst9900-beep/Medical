@@ -27,9 +27,9 @@ void main() {
       doctorFee: 500,
       discount: 100,
       lines: [
-        BillLine(medicineId: 'm1', name: 'Cetirizine 10 mg', unit: 'tablet', quantity: 10, unitPrice: 6),
-        BillLine(medicineId: 'm2', name: 'Paracetamol 500 mg', unit: 'tablet', quantity: 10, unitPrice: 2.5),
-        BillLine(medicineId: 'm3', name: 'Cough Syrup 120 ml', unit: 'bottle', quantity: 1, unitPrice: 185),
+        BillLine(medicineId: 'm1', name: 'CETIRIZINE 10 MG', unit: 'tablet', quantity: 10, unitPrice: 6),
+        BillLine(medicineId: 'm2', name: 'PARACETAMOL 500 MG', unit: 'tablet', quantity: 10, unitPrice: 2.5),
+        BillLine(medicineId: 'm3', name: 'COUGH SYRUP 120 ML', unit: 'bottle', quantity: 1, unitPrice: 185),
         BillLine(medicineId: 'custom-1', name: 'Ultrasound (obstetric)', unit: '', quantity: 1, unitPrice: 1500),
       ],
     );
