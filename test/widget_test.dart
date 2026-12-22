@@ -151,10 +151,11 @@ void main() {
     expect(find.text('Add your first medicine'), findsOneWidget);
     await tester.tap(find.text('Try with sample medicines'));
     await tester.pumpAndSettle();
-    expect(find.text('Create a New Bill'), findsOneWidget);
+    expect(find.text('New bill'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
   });
 
-  testWidgets('a bill can be made by searching, choosing a quantity and generating', (tester) async {
+  testWidgets('a bill is made in three steps: medicines, fees, patient', (tester) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -162,32 +163,81 @@ void main() {
     await tester.pumpWidget(ClinicBillingApp(store: store));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create a New Bill'), findsOneWidget);
-    expect(find.text('No medicines added yet'), findsOneWidget);
+    await tester.tap(find.text('New bill'));
+    await tester.pumpAndSettle();
+    expect(find.text('No medicines on this bill'), findsOneWidget);
 
+    // Step 1: the drop-down shows matches; Add puts it straight on the bill.
     await tester.enterText(find.byType(TextField).first, 'para');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Paracetamol 500 mg'));
+    expect(find.text('Paracetamol 500 mg'), findsOneWidget);
+    await tester.tap(find.text('Add').first);
     await tester.pumpAndSettle();
-    expect(find.text('Add to bill'), findsOneWidget);
-    await tester.tap(find.text('20'));
+    expect(store.draft.lines.single.name, 'Paracetamol 500 mg');
+    await tester.tap(find.byTooltip('One more'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add to bill'));
-    await tester.pumpAndSettle();
-    expect(find.text('Medicine added'), findsOneWidget);
-    expect(store.draft.lines.single.quantity, 20);
+    expect(store.draft.lines.single.quantity, 11);
 
-    // A quick second tap right after "Add to bill" must not make the bill.
-    await tester.tap(find.text('Generate Bill'), warnIfMissed: false);
+    // A medicine that is not in the list can be saved and added right there.
+    await tester.enterText(find.byType(TextField).first, 'Folic Acid');
     await tester.pumpAndSettle();
-    expect(store.bills, isEmpty);
-    await tester.pump(const Duration(milliseconds: 1300));
-    await tester.tap(find.text('Generate Bill'));
+    await tester.tap(find.text('Add "Folic Acid" as a new medicine'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '300');
+    await tester.enterText(find.byType(TextField).at(2), '30');
+    await tester.ensureVisible(find.text('Save & add'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save & add'));
+    await tester.pumpAndSettle();
+    expect(store.draft.lines.last.name, 'Folic Acid');
+    expect(store.draft.lines.last.unitPrice, 10);
+
+    // Step 2: doctor's fee.
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text("Doctor's fee & charges"), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('doctorFee')), '800');
+    await tester.pumpAndSettle();
+    expect(store.draft.doctorFee, 800);
+
+    // Step 3: patient, then create.
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Walk-in patient'), 'Sara');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create bill'));
     await tester.pumpAndSettle();
     expect(find.text('Bill saved successfully'), findsOneWidget);
-    expect(store.bills, hasLength(1));
-    final err = tester.takeException();
-    if (err != null) debugPrint("ERR DETAIL: ${(err as FlutterError).diagnostics.map((d) => d.toString()).join("\n")}");
-    expect(err, isNull);
+    expect(find.text('Save PDF'), findsOneWidget);
+    expect(store.bills.single.total, 11 * 2.5 + 10 + 800);
+    expect(store.bills.single.patientName, 'Sara');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a bill can be only a doctor\'s fee', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore();
+    await tester.pumpWidget(ClinicBillingApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New bill'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a medicine, a fee or a charge first'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rs 1,000'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create bill'));
+    await tester.pumpAndSettle();
+    expect(store.bills.single.total, 1000);
+    expect(store.bills.single.lines, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 }

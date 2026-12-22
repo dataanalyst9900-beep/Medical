@@ -44,7 +44,7 @@ class OverviewScreen extends StatelessWidget {
     return Column(
       children: [
         ScreenHeader(
-          title: 'Overview',
+          title: 'Reports',
           subtitle: '${_greeting()} · ${store.settings.displayName}',
           trailing: IconButton(
             tooltip: 'Settings',

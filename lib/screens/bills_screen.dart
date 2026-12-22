@@ -142,7 +142,7 @@ class _BillsScreenState extends State<BillsScreen> {
                       const SizedBox(height: 16),
                       for (final entry in groups.entries) ...[
                         SectionLabel(entry.key.toUpperCase()),
-                        for (final b in entry.value) ...[_BillTile(bill: b, currency: store.currency), const SizedBox(height: 10)],
+                        for (final b in entry.value) ...[BillTile(bill: b, currency: store.currency), const SizedBox(height: 10)],
                         const SizedBox(height: 8),
                       ],
                     ],
@@ -197,8 +197,8 @@ class _Segmented extends StatelessWidget {
   }
 }
 
-class _BillTile extends StatelessWidget {
-  const _BillTile({required this.bill, required this.currency});
+class BillTile extends StatelessWidget {
+  const BillTile({super.key, required this.bill, required this.currency});
   final Bill bill;
   final String currency;
 

@@ -3,28 +3,30 @@
 A calm, simple Android app for the clinic's accountants to make medicine bills in seconds.
 Built with Flutter. No account, no sign-up: open the app and bill.
 
-| New bill | Choose quantity | Bill saved | Overview |
-|---|---|---|---|
-| ![](test/screenshots/goldens/normal_412x915/07_bill_with_items.png) | ![](test/screenshots/goldens/normal_412x915/05_choose_quantity.png) | ![](test/screenshots/goldens/normal_412x915/09_bill_saved.png) | ![](test/screenshots/goldens/normal_412x915/17_overview.png) |
+| Home | 1 · Medicines | 2 · Fees | 3 · Patient | Bill saved |
+|---|---|---|---|---|
+| ![](test/screenshots/goldens/normal_412x915/03_home.png) | ![](test/screenshots/goldens/normal_412x915/05_step1_dropdown_keyboard.png) | ![](test/screenshots/goldens/normal_412x915/08b_step2_filled.png) | ![](test/screenshots/goldens/normal_412x915/08c_step3_patient.png) | ![](test/screenshots/goldens/normal_412x915/09_bill_saved.png) |
 
 Every screen, at a normal phone (412×915), a small phone (360×640) and a small phone with
 large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/).
 
 ## What it does
 
-- **New Bill** opens first: "Create a New Bill", one big search field, tap a medicine, pick how
-  many with large − / + buttons or quick numbers, and the price is worked out instantly.
-  "Add to bill" and then "Generate Bill" stay pinned at the bottom, one clear action at a time.
+- **Home** is a small, clean dashboard: how many bills were handled today and their total, the last
+  few bills, and one big **+ New bill** button.
+- **A bill is made in three calm steps**, sliding from one to the next:
+  1. **Medicines**: type a name and matching medicines drop down right under the search, each with
+     an **Add** button. No match? "Add as a new medicine" right in the list (pack price and pieces).
+     Lines get a small − / + (− becomes a bin at 1). No medicines is fine: just tap Next.
+  2. **Fees**: doctor's fee with one-tap usual amounts or "No fee", other charges such as an
+     Ultrasound or Lab test, and an optional discount.
+  3. **Patient**: name and WhatsApp number (both optional), with a summary. Then **Create bill**.
+- **Any mix is a bill**: only a doctor's fee, only an ultrasound, only medicines, or all of them.
 - **Prices without maths**: a medicine is entered once as a pack ("box of 100 tablets for Rs 250");
   every bill charges per tablet automatically.
-- Items sit in one tidy list with a small − / + per line (− becomes a bin at 1).
-- **Other item** adds one-off charges such as an Ultrasound or Lab test with their price. Regular
-  services can also be saved in Medicines with the type **Service** (price only, no pack).
-- **Patient & fees** (patient name, WhatsApp number, doctor's fee, discount) opens in a sheet so the
-  screen stays calm.
-- **Bill saved** screen with a receipt preview, **Send on WhatsApp** (the PDF opens straight in the
-  patient's WhatsApp chat when a number is set, otherwise the normal share sheet), **Edit bill**
-  (same bill number, marked as edited) and **payment screenshot** attachment.
+- **Bill saved** shows two clear choices: **Send to patient** (the PDF opens straight in the patient's
+  WhatsApp chat when a number is set, otherwise the share sheet) and **Save PDF**. Also **Edit bill**
+  (same bill number, opens the same three steps) and a **payment screenshot** attachment.
 - **Bills** history by Today / This week / All, search by bill number, patient or medicine, and a
   filter for bills with payment screenshots.
 - **Stock (optional)**: a medicine can carry "stock left" (in pieces or boxes). It goes down with each bill
@@ -33,7 +35,7 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
 - **New bill notifications** on the other clinic phones when a bill arrives through sync.
 - **Medicines** catalogue with add, edit and delete. An empty catalogue shows one action,
   "Add your first medicine", plus a worked pricing example and sample medicines to try.
-- **Overview**: today's sales, last 7 days, this month, a simple week chart and most sold.
+- **Reports**: today's sales, last 7 days, this month, a simple week chart and most sold.
 - **Settings**: clinic name, phone and address printed on bills, money sign, update check.
 - **Backup & Restore** to one file the clinic can keep in Google Drive, WhatsApp or email,
   including payment screenshots, with a weekly reminder.
@@ -116,6 +118,6 @@ lib/
   widgets/                  shared cards, buttons, toasts, dialogs
   models/                   Medicine, Bill, settings
   data/app_store.dart       all app data, saved on the phone
-  screens/                  New Bill, Medicines, Bills, Overview, Settings, Backup, Welcome, Invoice
+  screens/                  Home, New bill steps, Medicines, Bills, Reports, Settings, Backup, Welcome, Invoice
   services/                 PDF bills, payment screenshots, backup, update check
 ```

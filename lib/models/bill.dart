@@ -167,7 +167,17 @@ class DraftBill {
   double otherCharges;
   double discount;
 
-  bool get isEmpty => lines.isEmpty;
+  /// Nothing to bill yet: no medicine, service, fee or charge.
+  bool get isEmpty => lines.isEmpty && doctorFee <= 0 && otherCharges <= 0;
+
+  /// Something has been started (used to offer "Continue bill").
+  bool get hasContent => !isEmpty || patientName.trim().isNotEmpty || customerPhone.trim().isNotEmpty;
+
+  /// Medicines from the list (not one-off charges like an ultrasound).
+  List<BillLine> get medicineLines => lines.where((l) => !l.isCustom).toList();
+
+  /// One-off charges typed on this bill (ultrasound, lab test…).
+  List<BillLine> get chargeLines => lines.where((l) => l.isCustom).toList();
   double get medicinesTotal => lines.fold(0, (s, l) => s + l.amount);
   double get total {
     final t = medicinesTotal + doctorFee + otherCharges - discount;

@@ -395,7 +395,6 @@ class AppStore extends ChangeNotifier {
       editingBillNumber: bill.number,
     );
     _changed(draft: true);
-    requestTab(0);
     return before;
   }
 

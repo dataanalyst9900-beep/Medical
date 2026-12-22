@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_store.dart';
 import 'bills_screen.dart';
 import 'medicines_screen.dart';
-import 'new_bill_screen.dart';
+import 'home_screen.dart';
+import 'new_bill_flow.dart';
 import 'overview_screen.dart';
 
-/// The four main sections, always one tap away at the bottom.
+/// The four main sections, always one tap away at the bottom: Home, Bills,
+/// Medicines and Reports. New bills open as their own screen from Home.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.initialTab = 0});
   final int initialTab;
@@ -48,10 +50,10 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      NewBillScreen(onOpenMedicines: () => _go(1)),
+      HomeScreen(onSeeAllBills: () => _go(1)),
+      BillsScreen(onNewBill: () => openBillFlow(context)),
       const MedicinesScreen(),
-      BillsScreen(onNewBill: () => _go(0)),
-      OverviewScreen(onNewBill: () => _go(0)),
+      OverviewScreen(onNewBill: () => openBillFlow(context)),
     ];
     return PopScope(
       canPop: _tab == 0,
@@ -72,18 +74,18 @@ class _HomeShellState extends State<HomeShell> {
             onDestinationSelected: _go,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             destinations: const [
-              NavigationDestination(icon: Icon(Icons.add_card_outlined), selectedIcon: Icon(Icons.add_card_rounded), label: 'New Bill'),
-              NavigationDestination(
-                icon: Icon(Icons.medication_outlined),
-                selectedIcon: Icon(Icons.medication_rounded),
-                label: 'Medicines',
-              ),
+              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
               NavigationDestination(
                 icon: Icon(Icons.receipt_long_outlined),
                 selectedIcon: Icon(Icons.receipt_long_rounded),
                 label: 'Bills',
               ),
-              NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded), label: 'Overview'),
+              NavigationDestination(
+                icon: Icon(Icons.medication_outlined),
+                selectedIcon: Icon(Icons.medication_rounded),
+                label: 'Medicines',
+              ),
+              NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights_rounded), label: 'Reports'),
             ],
           ),
         ),

@@ -10,6 +10,7 @@ import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import '../widgets/screenshot_image.dart';
+import 'new_bill_flow.dart';
 
 /// Shows a saved bill like a printed receipt, with print, share and payment proof.
 class InvoiceScreen extends StatefulWidget {
@@ -92,10 +93,16 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
     );
   }
 
+  Future<void> _savePdf(Bill bill) =>
+      _run(() => PdfInvoice.save(bill, StoreScope.read(context).settings), "Couldn't make the PDF. Please try again.");
+
+  Future<void> _send(Bill bill) =>
+      _run(() => PdfInvoice.share(bill, StoreScope.read(context).settings), "Couldn't share the bill. Please try again.");
+
   void _edit(Bill bill) {
     final store = StoreScope.read(context);
     store.startEditing(bill);
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    Navigator.of(context).pushReplacement(billFlowRoute());
   }
 
   @override
@@ -152,22 +159,15 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
                 children: [
                   if (widget.justCreated) _SuccessBanner(edited: bill.editedAt != null) else _HistoryTitle(bill: bill),
                   const SizedBox(height: 18),
+                  if (widget.justCreated) ...[
+                    _BillActions(bill: bill, onSave: () => _savePdf(bill), onSend: () => _send(bill)),
+                    const SizedBox(height: 18),
+                  ],
                   _Receipt(bill: bill, settings: s),
-                  const SizedBox(height: 14),
-                  SoftButton(
-                    label: bill.customerPhone.trim().isEmpty ? 'Share bill (PDF)' : 'Send on WhatsApp',
-                    icon: bill.customerPhone.trim().isEmpty ? Icons.ios_share_rounded : Icons.chat_rounded,
-                    onPressed: () => _run(() => PdfInvoice.share(bill, s), "Couldn't share the bill. Please try again."),
-                  ),
-                  if (bill.customerPhone.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        'PDF goes to ${bill.customerPhone.trim()}',
-                        style: AppText.secondary.copyWith(fontSize: 13.5),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
+                  if (!widget.justCreated) ...[
+                    const SizedBox(height: 14),
+                    _BillActions(bill: bill, onSave: () => _savePdf(bill), onSend: () => _send(bill)),
+                  ],
                   const SizedBox(height: 22),
                   SectionLabel('PAYMENT SCREENSHOT'),
                   _PaymentCard(
@@ -192,11 +192,20 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             if (widget.justCreated)
               Padding(
                 padding: const EdgeInsets.fromLTRB(AppSpace.page, 6, AppSpace.page, 14),
-                child: PrimaryButton(
-                  label: 'Start a new bill',
-                  icon: Icons.add_rounded,
-                  height: 60,
-                  onPressed: () => Navigator.pop(context),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SoftButton(label: 'Done', icon: Icons.home_rounded, onPressed: () => Navigator.pop(context)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SoftButton(
+                        label: 'Next bill',
+                        icon: Icons.add_rounded,
+                        onPressed: () => Navigator.of(context).pushReplacement(billFlowRoute()),
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -230,7 +239,7 @@ class _SuccessBanner extends StatelessWidget {
         const SizedBox(height: 12),
         Text(edited ? 'Changes saved' : 'Bill saved successfully', style: AppText.title),
         const SizedBox(height: 4),
-        Text('Send it to the patient, or start the next one.', style: AppText.secondary),
+        Text('Save the PDF, or send it to the patient.', style: AppText.secondary),
       ],
     ),
   );
@@ -337,10 +346,12 @@ class _Receipt extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(l.name, style: AppText.bodyStrong),
-                        Text(
-                          l.showsUnitPrice ? '${l.quantityLabel} × ${money(l.unitPrice, c)}' : l.quantityLabel,
-                          style: AppText.secondary.copyWith(fontSize: 14),
-                        ),
+                        // A one-off charge (Ultrasound etc.) needs no "×1" under it.
+                        if (!(l.medicineId.startsWith('custom-') && l.quantity == 1))
+                          Text(
+                            l.showsUnitPrice ? '${l.quantityLabel} × ${money(l.unitPrice, c)}' : l.quantityLabel,
+                            style: AppText.secondary.copyWith(fontSize: 14),
+                          ),
                       ],
                     ),
                   ),
@@ -349,7 +360,7 @@ class _Receipt extends StatelessWidget {
               ),
             ),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: _DashedLine()),
-          if (bill.hasExtras) line('Medicines', money(bill.medicinesTotal, c)),
+          if (bill.hasExtras && bill.lines.isNotEmpty) line('Items', money(bill.medicinesTotal, c)),
           if (bill.doctorFee > 0) line("Doctor's fee", money(bill.doctorFee, c)),
           if (bill.otherCharges > 0) line('Other charges', money(bill.otherCharges, c)),
           if (bill.discount > 0) line('Discount', '− ${money(bill.discount, c)}'),
@@ -492,6 +503,65 @@ class _PaymentCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The two things to do with a finished bill: keep a PDF, or send it.
+class _BillActions extends StatelessWidget {
+  const _BillActions({required this.bill, required this.onSave, required this.onSend});
+  final Bill bill;
+  final VoidCallback onSave;
+  final VoidCallback onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = bill.customerPhone.trim();
+    final save = SizedBox(
+      height: 52,
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onSave,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.tealDark,
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.lineStrong),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.button)),
+          textStyle: const TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        icon: const Icon(Icons.picture_as_pdf_rounded),
+        label: const Text('Save PDF'),
+      ),
+    );
+    final send = PrimaryButton(
+      label: phone.isEmpty ? 'Share bill' : 'Send to patient',
+      icon: phone.isEmpty ? Icons.ios_share_rounded : Icons.chat_rounded,
+      height: 58,
+      onPressed: onSend,
+    );
+    return Column(
+      children: [
+        // Side by side on wide phones; stacked on small ones so neither label is cut.
+        LayoutBuilder(
+          builder: (context, c) => c.maxWidth >= 420 * MediaQuery.textScalerOf(context).scale(1)
+              ? Row(
+                  children: [
+                    Expanded(flex: 2, child: save),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 3, child: send),
+                  ],
+                )
+              : Column(children: [send, const SizedBox(height: 10), save]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            phone.isEmpty ? 'Add a WhatsApp number to send it straight to the patient.' : 'Opens WhatsApp with the PDF for $phone',
+            style: AppText.secondary.copyWith(fontSize: 13.5),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
     );
   }
 }

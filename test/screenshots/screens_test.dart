@@ -125,53 +125,65 @@ void main() {
         await shot(t, '02_welcome_medicines');
       });
 
-      testWidgets('03 new bill', (t) async {
-        final store = await _store(history: false);
+      testWidgets('03 home and new bill', (t) async {
+        final store = await _store();
         await boot(t, store);
-        await shot(t, '03_new_bill_empty');
+        await shot(t, '03_home');
+        await t.tap(find.text('New bill'));
+        await t.pumpAndSettle();
+        await shot(t, '04_step1_empty');
 
         await t.tap(find.byType(TextField).first);
         keyboard(t, true);
         await t.enterText(find.byType(TextField).first, 'c');
-        await shot(t, '04_search_with_keyboard');
-        await t.tap(find.text('Cetirizine 10 mg'));
+        await shot(t, '05_step1_dropdown_keyboard');
+        await t.tap(find.text('Add').first);
         keyboard(t, false);
-        await shot(t, '05_choose_quantity');
-        await t.tap(find.text('Add to bill'));
+        await t.pump();
+        FocusManager.instance.primaryFocus?.unfocus();
         await t.pump(const Duration(milliseconds: 300));
-        await shot(t, '06_medicine_added_toast');
+        await shot(t, '06_step1_added');
         await t.pump(const Duration(seconds: 6));
 
         final m = store.medicines;
-        store.addToDraft(m[0], 10);
-        store.addToDraft(m[2], 1);
-        await shot(t, '07_bill_with_items');
-        await t.scrollUntilVisible(find.text('Other item'), 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        store.addToDraft(m.firstWhere((x) => x.name.startsWith('Paracetamol')), 10);
+        store.addToDraft(m.firstWhere((x) => x.name.startsWith('Cough')), 1);
+        await shot(t, '07_step1_items');
+
+        await t.enterText(find.byType(TextField).first, 'Folic');
         await t.pumpAndSettle();
-        await t.tap(find.text('Other item'));
+        await t.tap(find.text('Add "Folic" as a new medicine'));
+        await shot(t, '07b_step1_new_medicine');
+        await t.tap(find.text('Cancel'));
+        await t.enterText(find.byType(TextField).first, '');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await t.pumpAndSettle();
+
+        await t.tap(find.text('Next'));
+        await shot(t, '08_step2_fees');
+        await t.tap(find.text('Rs 500'));
+        await t.pumpAndSettle();
+        await t.scrollUntilVisible(find.text('Ultrasound'), 150, scrollable: find.byType(Scrollable).at(1));
         await t.pumpAndSettle();
         await t.tap(find.text('Ultrasound'));
-        await t.enterText(find.byType(TextField).at(2), '1500');
         await t.pumpAndSettle();
-        await shot(t, '08a_other_item');
-        await t.tap(find.text('Add to bill').last);
+        await t.enterText(find.widgetWithText(TextField, 'Price'), '1500');
+        FocusManager.instance.primaryFocus?.unfocus();
         await t.pumpAndSettle();
-        await t.pump(const Duration(seconds: 6));
-        await t.scrollUntilVisible(find.text('Patient & fees'), 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);
+        await t.ensureVisible(find.text('Add charge'));
         await t.pumpAndSettle();
-        await t.tap(find.text('Patient & fees'));
-        await t.pumpAndSettle();
-        await t.enterText(find.byType(TextField).at(1), 'Ayesha Khan');
-        await t.enterText(find.byType(TextField).at(2), '0300 1234567');
-        await t.enterText(find.byType(TextField).at(3), '500');
-        await t.pumpAndSettle();
-        await shot(t, '08_patient_and_fees');
-        await t.tap(find.text('Done'));
-        await t.pumpAndSettle();
-        await shot(t, '08b_bill_ready');
+        await t.tap(find.text('Add charge'));
+        await shot(t, '08b_step2_filled');
 
-        await t.pump(const Duration(milliseconds: 1300));
-        await t.tap(find.text('Generate Bill'));
+        await t.tap(find.text('Next'));
+        await t.pumpAndSettle();
+        await t.enterText(find.widgetWithText(TextField, 'Walk-in patient'), 'Ayesha Khan');
+        await t.enterText(find.widgetWithText(TextField, '0300 1234567'), '0300 1234567');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await shot(t, '08c_step3_patient');
+
+        await t.tap(find.text('Create bill'));
+        await t.pumpAndSettle();
         await shot(t, '09_bill_saved');
         await t.drag(find.byType(ListView).first, const Offset(0, -600));
         await shot(t, '10_bill_saved_scrolled');
@@ -179,7 +191,13 @@ void main() {
 
       testWidgets('11 empty catalogue', (t) async {
         await boot(t, await _store(medicines: false));
-        await shot(t, '11_new_bill_no_medicines');
+        await t.tap(find.text('New bill'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).first, 'Panadol');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await shot(t, '11_step1_no_medicines');
+        await t.tap(find.byTooltip('Close'));
+        await t.pumpAndSettle();
         await t.tap(find.text('Medicines'));
         await shot(t, '12_medicines_empty');
       });
@@ -208,9 +226,13 @@ void main() {
         await t.tap(find.text('Edit bill'));
         await t.pumpAndSettle();
         await shot(t, '16b_editing_bill');
+        await t.tap(find.byTooltip('Close'));
         await t.pumpAndSettle();
-        await t.tap(find.text('Overview'));
-        await shot(t, '17_overview');
+        await t.tap(find.text('Stop editing'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Reports'));
+        await shot(t, '17_reports');
+        await t.tap(find.text('Home'));
         await t.tap(find.byTooltip('Settings'));
         await shot(t, '18_settings');
         await t.scrollUntilVisible(find.text('Backup & Restore'), 200, scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first);

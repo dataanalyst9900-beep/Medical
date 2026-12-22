@@ -198,7 +198,7 @@ class PdfInvoice {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              totalRow('Medicines', money(bill.medicinesTotal, c)),
+              if (bill.lines.isNotEmpty) totalRow('Items', money(bill.medicinesTotal, c)),
               if (bill.doctorFee + bill.otherCharges > 0) totalRow('Services & fees', money(bill.doctorFee + bill.otherCharges, c)),
               totalRow('Subtotal', money(subtotal, c)),
               if (discount > 0) totalRow('Discount', '- ${money(discount, c)}'),
@@ -373,6 +373,12 @@ class PdfInvoice {
       ),
     );
     return doc.save();
+  }
+
+  /// Opens Android's PDF screen, where "Save as PDF" keeps it in Downloads.
+  static Future<void> save(Bill bill, ClinicSettings s) async {
+    final pdf = await build(bill, s);
+    await Printing.layoutPdf(onLayout: (_) async => pdf, name: invoiceNo(bill), format: PdfPageFormat.a4);
   }
 
   /// Sends the bill. With a customer number, WhatsApp opens straight in their
