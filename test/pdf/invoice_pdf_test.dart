@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:clinic_billing/models/bill.dart';
 import 'package:clinic_billing/models/settings.dart';
 import 'package:clinic_billing/services/pdf_invoice.dart';
+import 'package:clinic_billing/services/sales_report_pdf.dart';
 import 'package:clinic_billing/util/amount_words.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -36,6 +37,24 @@ void main() {
     final bytes = await PdfInvoice.build(bill, settings);
     expect(bytes.length, greaterThan(1000));
     final out = Platform.environment['INVOICE_PDF_OUT'];
+    if (out != null) File(out).writeAsBytesSync(bytes);
+  });
+
+  test('builds an items-sold report', () async {
+    final settings = ClinicSettings(clinicName: 'Al-Shamaim Gynaemed Centre');
+    Bill bill(int n, double fee, List<BillLine> lines) =>
+        Bill(id: 'b$n', number: n, createdAt: DateTime(2026, 12, 22, 10 + n), doctorFee: fee, lines: lines);
+    final bills = [
+      for (var i = 0; i < 30; i++)
+        bill(i, i.isEven ? 1000 : 0, [
+          BillLine(medicineId: 'cat-gestron', name: 'GESTRON', unit: 'tablet', quantity: 10, unitPrice: 115),
+          BillLine(medicineId: 'cat-inj-dexa', name: 'INJ DEXA', unit: 'injection', quantity: 1, unitPrice: 400),
+          if (i % 3 == 0) BillLine(medicineId: 'custom-$i', name: 'Ultrasound', unit: '', quantity: 1, unitPrice: 1500),
+        ]),
+    ];
+    final bytes = await SalesReportPdf.build(bills, settings, period: 'December 2026');
+    expect(bytes.length, greaterThan(1000));
+    final out = Platform.environment['SALES_PDF_OUT'];
     if (out != null) File(out).writeAsBytesSync(bytes);
   });
 }

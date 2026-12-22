@@ -45,7 +45,7 @@ class _MedicineFormState extends State<_MedicineForm> {
     _name = TextEditingController(text: e?.name ?? widget.initialName);
     _form = e?.form ?? MedicineForm.tablet;
     _price = TextEditingController(text: e == null ? '' : _plain(e.packPrice));
-    _units = TextEditingController(text: e == null ? '' : '${e.unitsPerPack}');
+    _units = TextEditingController(text: e == null || e.needsPackSize ? '' : '${e.unitsPerPack}');
     _stock = TextEditingController(text: e?.stock == null ? '' : '${e!.stock}');
   }
 

@@ -1,4 +1,7 @@
 import 'package:clinic_billing/data/app_store.dart';
+import 'package:clinic_billing/data/clinic_catalog.dart';
+import 'package:clinic_billing/models/bill.dart';
+import 'package:clinic_billing/services/sales_report_pdf.dart';
 import 'package:clinic_billing/main.dart';
 import 'package:clinic_billing/models/medicine.dart';
 import 'package:clinic_billing/services/whatsapp_share.dart';
@@ -15,6 +18,82 @@ Future<AppStore> freshStore({bool onboarded = true, bool samples = true}) async 
 }
 
 void main() {
+  group('clinic medicine list', () {
+    test('138 medicines, unique ids, capitals, box prices', () {
+      final list = clinicCatalog();
+      expect(list.length, 138);
+      expect(list.map((m) => m.id).toSet().length, 138);
+      expect(list.map((m) => m.name).toSet().length, 138);
+      expect(list.every((m) => m.name == m.name.toUpperCase() && m.packPrice > 0), isTrue);
+      final byName = {for (final m in list) m.name: m};
+      expect(byName['INJ DEXA']!.form, MedicineForm.injection);
+      expect(byName['INJ DEXA']!.unitsPerPack, 1); // one injection per box
+      expect(byName['KOLINE SYP']!.form, MedicineForm.syrup);
+      expect(byName['PANADOL']!.needsPackSize, isTrue); // asked the first time it is billed
+      expect(byName['BROMTIX']!.packPrice, 1670); // two batches merged
+      expect(byName.containsKey('SHAMPOO IMPEX'), isFalse); // same as IMPEX SHAMPOO
+      expect(byName['SALGARO']!.packPrice, 2650); // look-alikes with different prices stay apart
+      expect(byName['SALGARO1']!.packPrice, 650);
+    });
+
+    test('is added once, replacing unused example medicines', () async {
+      final store = await freshStore();
+      final para = store.medicines.firstWhere((m) => m.name.startsWith('PARACETAMOL'));
+      store.addToDraft(para, 2);
+      store.generateBill();
+      store.importCatalog(clinicCatalog());
+      expect(store.medicines.length, 138 + 1); // only the billed example stays
+      store.importCatalog(clinicCatalog());
+      expect(store.medicines.length, 139);
+    });
+  });
+
+  group('medicine sharing', () {
+    test('changes made here are sent; changes from other phones are not sent back', () async {
+      final store = await freshStore(samples: false);
+      store.setCloudCode('code');
+      store.medicinesPushed(store.pendingMedSync.toList());
+      final m = store.addMedicine(name: 'Brufen', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10);
+      expect(store.pendingMedSync, {m.id});
+      store.medicinesPushed([m.id]);
+      store.updateMedicine(m.copyWith(packPrice: 120));
+      expect(store.pendingMedSync, {m.id});
+      store.medicinesPushed([m.id]);
+      store.applyRemoteMedicines([
+        {'id': m.id, 'data': m.copyWith(packPrice: 150).toJson()},
+        {'id': 'cat-x', 'data': Medicine(id: 'cat-x', name: 'X', form: MedicineForm.syrup, packPrice: 50, unitsPerPack: 1).toJson()},
+      ], 7);
+      expect(store.medicineById(m.id)!.packPrice, 150);
+      expect(store.medicineById('cat-x'), isNotNull);
+      expect(store.pendingMedSync, isEmpty);
+      expect(store.medCursor, 7);
+      store.removeMedicine(store.medicineById('cat-x')!);
+      expect(store.pendingMedSync, {'cat-x'}); // the delete is shared too
+    });
+  });
+
+  group('items sold report', () {
+    test('adds up medicines, charges, fees and discounts', () async {
+      final store = await freshStore(samples: false);
+      final m = store.addMedicine(name: 'Brufen', form: MedicineForm.tablet, packPrice: 100, unitsPerPack: 10);
+      store.addToDraft(m, 4);
+      store.addCustomItem('Ultrasound', 1500);
+      store.updateDraftExtras(doctorFee: 500, discount: 40);
+      store.generateBill();
+      store.addToDraft(m, 6);
+      store.generateBill();
+      final sum = SalesSummary(store.bills);
+      expect(sum.bills, 2);
+      expect(sum.items.first.name, 'Ultrasound');
+      final brufen = sum.items.firstWhere((i) => i.name == 'BRUFEN');
+      expect(brufen.quantity, 10);
+      expect(brufen.amount, 100);
+      expect(sum.doctorFees, 500);
+      expect(sum.discounts, 40);
+      expect(sum.total, 100 + 1500 + 500 - 40);
+    });
+  });
+
   group('prices', () {
     test('pack price becomes a per-piece price', () {
       final m = Medicine(id: '1', name: 'Paracetamol', form: MedicineForm.tablet, packPrice: 250, unitsPerPack: 100);
@@ -185,7 +264,7 @@ void main() {
     expect(store.draft.lines.single.name, 'PARACETAMOL 500 MG');
     await tester.tap(find.byTooltip('One more'));
     await tester.pumpAndSettle();
-    expect(store.draft.lines.single.quantity, 11);
+    expect(store.draft.lines.single.quantity, 2); // starts at 1
 
     // A medicine that is not in the list can be saved and added right there.
     await tester.enterText(find.byType(TextField).first, 'Folic Acid');
@@ -218,8 +297,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bill saved successfully'), findsOneWidget);
     expect(find.text('Save PDF'), findsOneWidget);
-    expect(store.bills.single.total, 11 * 2.5 + 10 + 800);
+    expect(store.bills.single.total, 2 * 2.5 + 10 + 800);
     expect(store.bills.single.patientName, 'Sara');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the first time a clinic tablet is billed, the app asks its pack size once', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = await freshStore(samples: false);
+    store.importCatalog(clinicCatalog());
+    await tester.pumpWidget(ClinicBillingApp(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New bill'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'panadol');
+    await tester.pumpAndSettle();
+    expect(find.text('Rs 500 per box'), findsOneWidget);
+    await tester.tap(find.text('Add').first);
+    await tester.pumpAndSettle();
+    expect(find.text('How many tablets in one box?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, '10');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final panadol = store.medicines.firstWhere((m) => m.name == 'PANADOL');
+    expect(panadol.unitsPerPack, 10);
+    expect(store.draft.lines.single.quantity, 1);
+    expect(store.draft.lines.single.unitPrice, 50);
+    // The second time, no question.
+    await tester.enterText(find.byType(TextField).first, 'panadol');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PANADOL').first);
+    await tester.pumpAndSettle();
+    expect(find.text('How many tablets in one box?'), findsNothing);
+    expect(store.draft.lines.single.quantity, 2);
     expect(tester.takeException(), isNull);
   });
 

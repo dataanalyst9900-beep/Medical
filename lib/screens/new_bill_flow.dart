@@ -418,8 +418,21 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
     super.dispose();
   }
 
-  void _add(Medicine m, {int? quantity}) {
+  Future<void> _add(Medicine m, {int? quantity}) async {
     final store = StoreScope.read(context);
+    if (m.needsPackSize) {
+      // First time this medicine is billed: learn its pack size once.
+      final n = await _askNumber(
+        title: m.name,
+        question: 'How many ${m.unit}s in one ${m.form.packWord}?',
+        note: 'Saved for next time. Enter 1 if it is only sold as a whole ${m.form.packWord}.',
+        initial: '',
+        action: 'Save',
+      );
+      if (n == null || !mounted) return;
+      store.updateMedicine(m.copyWith(unitsPerPack: n));
+      m = store.medicineById(m.id) ?? m;
+    }
     final qty = quantity ?? store.suggestedQuantity(m);
     final before = store.snapshotDraft();
     final left = store.stockAfter(m, qty);
@@ -466,8 +479,17 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
     }
   }
 
-  Future<int?> _askQuantity(BillLine line) {
-    final c = TextEditingController(text: '${line.quantity}');
+  Future<int?> _askQuantity(BillLine line) =>
+      _askNumber(title: line.name, question: 'How many?', initial: '${line.quantity}', action: 'Done');
+
+  Future<int?> _askNumber({
+    required String title,
+    required String question,
+    String? note,
+    required String initial,
+    required String action,
+  }) {
+    final c = TextEditingController(text: initial);
     return showDialog<int>(
       context: context,
       builder: (ctx) {
@@ -483,9 +505,13 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(line.name, style: AppText.section.copyWith(fontSize: 19), textAlign: TextAlign.center),
+                Text(title, style: AppText.section.copyWith(fontSize: 19), textAlign: TextAlign.center),
                 const SizedBox(height: 4),
-                Text('How many?', style: AppText.secondary),
+                Text(question, style: AppText.bodyStrong, textAlign: TextAlign.center),
+                if (note != null) ...[
+                  const SizedBox(height: 4),
+                  Text(note, style: AppText.secondary.copyWith(fontSize: 13.5), textAlign: TextAlign.center),
+                ],
                 const SizedBox(height: 14),
                 TextField(
                   controller: c,
@@ -505,7 +531,7 @@ class _MedicinesStepState extends State<_MedicinesStep> with AutomaticKeepAliveC
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: PrimaryButton(label: 'Done', height: 54, onPressed: done),
+                      child: PrimaryButton(label: action, height: 54, onPressed: done),
                     ),
                   ],
                 ),
@@ -906,7 +932,11 @@ class _ResultRow extends StatelessWidget {
               children: [
                 Text(medicine.name, style: AppText.bodyStrong.copyWith(fontSize: 15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
-                  medicine.isService ? money(medicine.unitPrice, currency) : '${money(medicine.unitPrice, currency)} per ${medicine.unit}',
+                  medicine.isService
+                      ? money(medicine.unitPrice, currency)
+                      : medicine.needsPackSize
+                      ? '${money(medicine.packPrice, currency)} per ${medicine.form.packWord}'
+                      : '${money(medicine.unitPrice, currency)} per ${medicine.unit}',
                   style: AppText.secondary.copyWith(fontSize: 13.5),
                 ),
                 if (medicine.tracksStock) StockText(medicine: medicine),

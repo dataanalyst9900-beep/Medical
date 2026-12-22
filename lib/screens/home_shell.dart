@@ -28,7 +28,7 @@ class _HomeShellState extends State<HomeShell> {
     // First thing on the home screen: ask for notifications and start the
     // new-bill alerts (both only do something on Android).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) LiveAlerts.setUp(StoreScope.read(context));
+      if (mounted) LiveAlerts.askPermission();
     });
   }
 

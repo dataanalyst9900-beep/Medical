@@ -58,7 +58,7 @@ class CloudSync with WidgetsBindingObserver {
   }
 
   void _onStoreChanged() {
-    if (store.pendingSync.isEmpty || !store.cloudConnected) return;
+    if ((store.pendingSync.isEmpty && store.pendingMedSync.isEmpty) || !store.cloudConnected) return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(seconds: 2), () => unawaited(sync()));
   }
@@ -74,6 +74,8 @@ class CloudSync with WidgetsBindingObserver {
     try {
       await _push();
       await _pull();
+      await _pushMedicines();
+      await _pullMedicines();
       store.markSynced();
       return true;
     } catch (_) {
@@ -127,6 +129,42 @@ class CloudSync with WidgetsBindingObserver {
       final changes = [for (final c in body['bills'] as List) Map<String, dynamic>.from(c as Map)];
       store.applyRemote(changes, (body['cursor'] as num).toInt());
       more = body['more'] == true && changes.isNotEmpty;
+    }
+  }
+
+  Future<void> _pushMedicines() async {
+    while (store.pendingMedSync.isNotEmpty) {
+      final ids = store.pendingMedSync.take(200).toList();
+      final payload = [
+        for (final id in ids)
+          if (store.medicineById(id) case final m?) {'id': id, 'deleted': false, 'data': m.toJson()} else {'id': id, 'deleted': true},
+      ];
+      final res = await _http
+          .post(
+            _uri('/api/medicines'),
+            headers: {...CloudConfig.headers, 'Content-Type': 'application/json', 'X-Device': store.deviceId},
+            body: jsonEncode({'medicines': payload}),
+          )
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode == 404) return; // storage not updated yet: try again later
+      if (res.statusCode != 200) throw http.ClientException('push medicines ${res.statusCode}');
+      store.medicinesPushed(ids);
+    }
+  }
+
+  Future<void> _pullMedicines() async {
+    var more = true;
+    while (more) {
+      final res = await _http
+          .get(_uri('/api/medicines', {'since': '${store.medCursor}'}), headers: CloudConfig.headers)
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode == 404) return;
+      if (res.statusCode != 200) throw http.ClientException('pull medicines ${res.statusCode}');
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final changes = [for (final c in body['medicines'] as List) Map<String, dynamic>.from(c as Map)];
+      if (changes.isEmpty) return;
+      store.applyRemoteMedicines(changes, (body['cursor'] as num).toInt());
+      more = body['more'] == true;
     }
   }
 

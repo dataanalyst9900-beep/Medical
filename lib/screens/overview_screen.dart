@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
 import 'backup_screen.dart';
+import 'export_sales_sheet.dart';
 import 'settings_screen.dart';
 
 class OverviewScreen extends StatelessWidget {
@@ -99,6 +100,8 @@ class OverviewScreen extends StatelessWidget {
                 ],
               ),
               if (store.bills.isNotEmpty) ...[const SizedBox(height: 12), _WeekBars(store: store, today: today)],
+              const SizedBox(height: 12),
+              SoftButton(label: 'Export items sold (PDF)', icon: Icons.picture_as_pdf_rounded, onPressed: () => showExportSales(context)),
               if (top.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 SectionLabel('MOST SOLD TODAY'),

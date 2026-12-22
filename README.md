@@ -32,10 +32,15 @@ large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/
 - **Stock (optional)**: a medicine can carry "stock left" (in pieces or boxes). It goes down with each bill
   (and back on edit or delete), and billing more than is left shows a warning. Medicines without stock never warn.
 - **Payment photo** opens the camera first, with "choose a saved screenshot" as the second option.
-- **New bill alerts, instantly**: a small Android service keeps one live connection (WebSocket) to the
-  clinic storage, so the doctor's phone shows "New bill #… · Rs …" the moment the accountant saves it,
-  even with the app closed. It shows a silent "Ready for new bill alerts" notification and can be
-  turned off per phone in Settings. The app asks for notification permission when it first opens.
+- **New bill alerts**: while the app is open or in the recent apps, it keeps one live connection
+  (WebSocket) to the clinic storage, so a new bill from another phone shows as a notification at once.
+  No permanent notification. Can be turned off per phone in Settings.
+- **Shared medicine list**: medicines (and their prices and pack sizes) sync between all phones.
+- **The clinic's own list** of 138 medicines is built in (from the pharmacy inventory, duplicates merged,
+  box prices). For tablets, capsules and sachets the app asks "how many in one box?" the first time each is
+  billed and remembers it. A medicine always goes on the bill as 1.
+- **Export items sold** (Reports): today, last 7 days, this month, last month or all time, as a PDF to
+  save or share.
 - **Stock warnings** on every change: adding, +, or typing a quantity past the stock marks the line
   in amber, and Create bill asks before saving a bill that needs more than is left.
 - **Medicine names are always in capitals.**

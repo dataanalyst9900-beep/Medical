@@ -53,7 +53,10 @@ class MedicineRow extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(money(medicine.unitPrice, currency), style: AppText.money.copyWith(fontSize: 17, color: AppColors.tealDark)),
+            Text(
+              money(medicine.needsPackSize ? medicine.packPrice : medicine.unitPrice, currency),
+              style: AppText.money.copyWith(fontSize: 17, color: AppColors.tealDark),
+            ),
             if (!medicine.isService) Text('per ${medicine.unit}', style: AppText.secondary.copyWith(fontSize: 13.5)),
           ],
         ),

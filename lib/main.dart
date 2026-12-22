@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'brand.dart';
 import 'data/app_store.dart';
+import 'data/clinic_catalog.dart';
 import 'screens/home_shell.dart';
 import 'screens/welcome_screen.dart';
 import 'services/cloud_photos.dart';
@@ -27,7 +28,7 @@ Future<void> main() async {
   );
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs);
-  LiveAlerts.init();
+  store.importCatalog(clinicCatalog());
   final updater = Updater(store);
   store.installUpdate = updater.installNow;
   store.checkForUpdate = updater.check;
@@ -35,10 +36,9 @@ Future<void> main() async {
   updater.start();
   CloudPhotos(store).start();
   CloudSync(store).start();
+  LiveAlerts(store).start();
   await BillAlerts.init();
-  // The live service already alerted about these the moment they were made.
-  store.onNewRemoteBills = (bills) => LiveAlerts.active ? null : BillAlerts.showNewBills(bills, store.currency);
-  store.onLiveAlertsChanged = (_) => LiveAlerts.setUp(store);
+  store.onNewRemoteBills = (bills) => store.liveAlerts ? BillAlerts.showNewBills(bills, store.currency) : null;
 }
 
 class ClinicBillingApp extends StatelessWidget {

@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:clinic_billing/brand.dart';
 import 'package:clinic_billing/data/app_store.dart';
+import 'package:clinic_billing/data/clinic_catalog.dart';
 import 'package:clinic_billing/main.dart';
 import 'package:clinic_billing/models/bill.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -236,6 +237,12 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('Reports'));
         await shot(t, '17_reports');
+        await t.scrollUntilVisible(find.text('Export items sold (PDF)'), 150, scrollable: find.byType(Scrollable).first);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Export items sold (PDF)'));
+        await shot(t, '17b_export_items_sold');
+        await t.tapAt(const Offset(10, 10));
+        await t.pumpAndSettle();
         await t.tap(find.text('Home'));
         await t.tap(find.byTooltip('Settings'));
         await shot(t, '18_settings');
@@ -247,6 +254,19 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('Backup & Restore'));
         await shot(t, '19_backup');
+      });
+
+      testWidgets('20 clinic medicine list', (t) async {
+        final store = await _store(medicines: false);
+        store.importCatalog(clinicCatalog());
+        await boot(t, store);
+        await t.tap(find.text('New bill'));
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField).first, 'ge');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await shot(t, '20_clinic_list_search');
+        await t.tap(find.text('Add').first);
+        await shot(t, '21_ask_pack_size');
       });
 
       tearDownAll(() {

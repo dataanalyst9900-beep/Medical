@@ -65,7 +65,10 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                     Expanded(
                       child: Text('On a bill, each ${m.unit} costs', style: AppText.body.copyWith(color: AppColors.tealDark)),
                     ),
-                    Text(money(m.unitPrice, store.currency), style: AppText.money.copyWith(fontSize: 18, color: AppColors.tealDark)),
+                    Text(
+                      money(m.needsPackSize ? m.packPrice : m.unitPrice, store.currency),
+                      style: AppText.money.copyWith(fontSize: 18, color: AppColors.tealDark),
+                    ),
                   ],
                 ),
               ),

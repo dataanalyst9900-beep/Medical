@@ -47,7 +47,6 @@ dependencies:
   crypto: ^3.0.8
   http: ^1.7.0
   flutter_local_notifications: ^23.2.0
-  flutter_foreground_task: ^11.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

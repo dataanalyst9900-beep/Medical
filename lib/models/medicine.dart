@@ -38,6 +38,12 @@ class Medicine {
 
   bool get tracksStock => stock != null && !isService;
 
+  /// The pieces in one pack were never counted (medicines from the clinic's
+  /// list). The app asks once, the first time it is billed.
+  bool get needsPackSize => unitsPerPack <= 0;
+
+  String get packWordTitle => '${form.packWord[0].toUpperCase()}${form.packWord.substring(1)}';
+
   /// "48 tablets left" or "2 boxes + 4 tablets left".
   String stockLabel([int? pieces]) {
     final n = pieces ?? stock ?? 0;
@@ -62,6 +68,8 @@ class Medicine {
 
   String get packDescription => isService
       ? 'Service'
+      : needsPackSize
+      ? '$packWordTitle · ${form.unit}s per ${form.packWord} not set'
       : unitsPerPack <= 1
       ? '1 ${form.unit}'
       : '${form.packWord[0].toUpperCase()}${form.packWord.substring(1)} of $unitsPerPack ${form.unit}s';

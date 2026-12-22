@@ -38,13 +38,10 @@ class AppStore extends ChangeNotifier {
     return id;
   }
 
-  /// "New bill alerts": keeps a quiet connection open so other phones' bills
-  /// show as notifications the moment they are made, even with the app closed.
+  /// "New bill alerts": other phones' bills show as notifications.
   bool get liveAlerts => _prefs.getBool(_kLiveAlerts) ?? true;
-  void Function(bool on)? onLiveAlertsChanged;
   void setLiveAlerts(bool on) {
     unawaited(_prefs.setBool(_kLiveAlerts, on));
-    onLiveAlertsChanged?.call(on);
     notifyListeners();
   }
 
@@ -94,7 +91,13 @@ class AppStore extends ChangeNotifier {
         pendingSync = {...((j['pending'] as List?) ?? const []).cast<String>()};
         final at = j['lastSyncAt'] as String?;
         lastSyncAt = at == null ? null : DateTime.tryParse(at);
+        medCursor = ((j['medCursor'] as num?) ?? 0).toInt();
+        // Phones from before medicine sharing send their whole list once.
+        pendingMedSync = j.containsKey('medPending')
+            ? {...((j['medPending'] as List?) ?? const []).cast<String>()}
+            : (cloudCode.isEmpty ? <String>{} : medicines.map((m) => m.id).toSet());
       }
+      _medSeen = _medicineSnapshot();
       CloudConfig.code = cloudCode;
     } catch (_) {
       // A damaged save should never block billing; start clean instead.
@@ -105,7 +108,14 @@ class AppStore extends ChangeNotifier {
     if (cloud) {
       await _prefs.setString(
         _kCloud,
-        jsonEncode({'code': cloudCode, 'cursor': syncCursor, 'pending': pendingSync.toList(), 'lastSyncAt': lastSyncAt?.toIso8601String()}),
+        jsonEncode({
+          'code': cloudCode,
+          'cursor': syncCursor,
+          'pending': pendingSync.toList(),
+          'lastSyncAt': lastSyncAt?.toIso8601String(),
+          'medCursor': medCursor,
+          'medPending': pendingMedSync.toList(),
+        }),
       );
     }
     if (medicines) await _prefs.setString(_kMedicines, jsonEncode(this.medicines.map((e) => e.toJson()).toList()));
@@ -118,8 +128,91 @@ class AppStore extends ChangeNotifier {
   }
 
   void _changed({bool medicines = false, bool bills = false, bool settings = false, bool draft = false, bool cloud = false}) {
+    if (medicines && _trackMedicineChanges()) cloud = true;
     notifyListeners();
     unawaited(_save(medicines: medicines, bills: bills, settings: settings, draft: draft, cloud: cloud));
+  }
+
+  // ---------- sharing the medicine list with the clinic's other phones ----------
+
+  /// How far this phone has read the shared list of medicine changes.
+  int medCursor = 0;
+
+  /// Medicines added, changed or deleted here that the other phones don't have yet.
+  Set<String> pendingMedSync = {};
+
+  /// Each medicine as this phone last knew it, to spot what changed.
+  Map<String, String> _medSeen = {};
+
+  Map<String, String> _medicineSnapshot() => {for (final m in medicines) m.id: jsonEncode(m.toJson())};
+
+  /// Marks every medicine that changed since last time (whatever changed it)
+  /// to be sent. Returns true when something was marked.
+  bool _trackMedicineChanges() {
+    final now = _medicineSnapshot();
+    var marked = false;
+    if (cloudCode.isNotEmpty) {
+      final changed = {
+        for (final e in now.entries)
+          if (_medSeen[e.key] != e.value) e.key,
+        for (final id in _medSeen.keys)
+          if (!now.containsKey(id)) id,
+      };
+      if (changed.isNotEmpty) {
+        pendingMedSync = {...pendingMedSync, ...changed};
+        marked = true;
+      }
+    }
+    _medSeen = now;
+    return marked;
+  }
+
+  void medicinesPushed(Iterable<String> ids) {
+    pendingMedSync = {...pendingMedSync}..removeAll(ids);
+    unawaited(_save(cloud: true));
+  }
+
+  /// Takes in medicines added, changed or deleted on other phones.
+  void applyRemoteMedicines(List<Map<String, dynamic>> changes, int cursor) {
+    final list = List.of(medicines);
+    for (final c in changes) {
+      final id = c['id'] as String?;
+      if (id == null || pendingMedSync.contains(id)) continue; // this phone's newer change wins
+      final at = list.indexWhere((m) => m.id == id);
+      if (c['deleted'] == true || c['data'] == null) {
+        if (at >= 0) list.removeAt(at);
+        continue;
+      }
+      final remote = Medicine.fromJson(Map<String, dynamic>.from(c['data'] as Map));
+      if (at >= 0) {
+        list[at] = remote;
+      } else {
+        list.add(remote);
+      }
+    }
+    medicines = list;
+    medCursor = cursor;
+    _medSeen = _medicineSnapshot(); // arrived from the cloud: nothing to send back
+    notifyListeners();
+    unawaited(_save(medicines: true, cloud: true));
+  }
+
+  // ---------- the clinic's own medicine list ----------
+
+  static const _kCatalog = 'catalog.v1';
+
+  /// Adds the clinic's medicine list once per phone, and clears the example
+  /// medicines nobody has billed. Every phone gives the list the same ids, so
+  /// sharing never makes doubles.
+  void importCatalog(List<Medicine> catalog) {
+    if (_prefs.getBool(_kCatalog) ?? false) return;
+    final used = {for (final b in bills) ...b.lines.map((l) => l.medicineId)};
+    final kept = medicines.where((m) => !m.id.startsWith('sample-') || used.contains(m.id)).toList();
+    final names = kept.map((m) => m.name.toUpperCase()).toSet();
+    final ids = kept.map((m) => m.id).toSet();
+    medicines = [...kept, ...catalog.where((m) => !names.contains(m.name.toUpperCase()) && !ids.contains(m.id))];
+    unawaited(_prefs.setBool(_kCatalog, true));
+    _changed(medicines: true);
   }
 
   // ---------- sharing bills with the clinic's other phones ----------
@@ -153,6 +246,8 @@ class AppStore extends ChangeNotifier {
     CloudConfig.code = cloudCode;
     syncCursor = 0;
     pendingSync = cloudCode.isEmpty ? {} : bills.map((b) => b.id).toSet();
+    medCursor = 0;
+    pendingMedSync = cloudCode.isEmpty ? {} : medicines.map((m) => m.id).toSet();
     lastSyncAt = null;
     _changed(cloud: true);
   }
@@ -310,7 +405,8 @@ class AppStore extends ChangeNotifier {
 
   // ---------- the bill being made ----------
 
-  int suggestedQuantity(Medicine m) => lastQuantity[m.id] ?? m.form.suggestedQty;
+  /// A medicine always goes on the bill as 1; the accountant raises it with +.
+  int suggestedQuantity(Medicine m) => 1;
 
   // ---------- stock ----------
 
