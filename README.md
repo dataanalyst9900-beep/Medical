@@ -8,7 +8,7 @@ Built with Flutter. No account, no sign-up: open the app and bill.
 | ![](test/screenshots/goldens/normal_412x915/03_home.png) | ![](test/screenshots/goldens/normal_412x915/05_step1_dropdown_keyboard.png) | ![](test/screenshots/goldens/normal_412x915/08b_step2_filled.png) | ![](test/screenshots/goldens/normal_412x915/08c_step3_patient.png) | ![](test/screenshots/goldens/normal_412x915/09_bill_saved.png) |
 
 Every screen, at a normal phone (412×915), a small phone (360×640) and a small phone with
-large system text, is in [`test/screenshots/goldens/`](test/screenshots/goldens/).
+large system text, can be drawn again with `flutter test test/screenshots --update-goldens`.
 
 ## What it does
 
