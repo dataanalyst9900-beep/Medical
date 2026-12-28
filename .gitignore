@@ -50,3 +50,6 @@ app.*.map.json
 # Cloudflare local files
 .wrangler/
 .dev.vars
+
+# Screenshots drawn by the screenshot test (only the ones shown in README.md are kept)
+test/screenshots/goldens/
